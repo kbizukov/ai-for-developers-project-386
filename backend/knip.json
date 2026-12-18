@@ -1,0 +1,5 @@
+{
+  "project": ["src/**/*.ts"],
+  "ignoreDependencies": ["@hono/zod-validator", "zod", "@tsconfig/node26"],
+  "ignoreBinaries": ["tsc"]
+}

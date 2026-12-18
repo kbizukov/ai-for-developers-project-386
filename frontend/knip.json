@@ -1,0 +1,13 @@
+{
+  "entry": ["src/main.ts", "stylelint.config.mjs"],
+  "project": ["src/**/*.{ts,vue}"],
+  "ignore": ["src/lib/utils.ts"],
+  "ignoreDependencies": [
+    "@lucide/vue",
+    "@tsconfig/node26",
+    "@vue/tsconfig",
+    "shadcn-vue",
+    "tailwindcss",
+    "tw-animate-css"
+  ]
+}
