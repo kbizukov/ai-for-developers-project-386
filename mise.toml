@@ -1,0 +1,64 @@
+# Окружение разработки: https://mise.jdx.dev
+# Версии актуализированы 18.12.2026.
+# Зависимости npm фиксируются в package.json (workspaces: frontend, backend); см. раздел «Стек» в README.md.
+
+[tools]
+node = "26.15.1"
+hk = { version = "2.17.0", os = ["linux"] }
+"aqua:betterleaks/betterleaks" = "2.0.3"
+"aqua:google/osv-scanner" = "2.8.0"
+"aqua:crate-ci/typos" = "1.53.0"
+"aqua:hadolint/hadolint" = "2.16.1"
+"github:agent-sh/agnix" = { version = "0.66.1", matching_regex = "^agnix-(aarch64|x86_64)", os = ["linux"] }
+"github:jdx/arbitre" = "3.0.0"
+
+[env]
+_.path = ["./node_modules/.bin", "~/.cargo/bin"]
+
+[tasks.install]
+description = "Установить npm-зависимости (все workspaces)"
+run = "npm install"
+
+[tasks.dev]
+description = "Запустить бэкенд (порт 3000) и фронтенд (Vite, порт 5173) вместе"
+run = "npm run dev"
+
+[tasks."dev:backend"]
+description = "Запустить только бэкенд"
+run = "npm run dev:backend"
+
+[tasks."dev:frontend"]
+description = "Запустить только фронтенд"
+run = "npm run dev:frontend"
+
+[tasks.build]
+description = "Собрать фронтенд (type-check + vite build)"
+run = "npm run build"
+
+[tasks.check]
+description = "Все проверки качества (hk check --all), те же, что в CI"
+run = "hk check --all"
+
+[tasks.fix]
+description = "Безопасные автоисправления (hk fix --all)"
+run = "hk fix --all"
+
+[tasks.test]
+description = "Запустить тесты фронтенда и бэкенда"
+run = "npm run test"
+
+[tasks.hooks]
+description = "Установить git-хуки hk через mise"
+run = "hk install --mise"
+
+[tasks."docker:build"]
+description = "Собрать Docker-образы бэкенда и фронтенда"
+run = "docker compose build"
+
+[tasks."docker:up"]
+description = "Запустить контейнеры (фронтенд :8080, бэкенд :3000)"
+run = "docker compose up --build"
+
+[tasks."docker:down"]
+description = "Остановить контейнеры"
+run = "docker compose down"

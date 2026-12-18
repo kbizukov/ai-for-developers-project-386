@@ -1,0 +1,87 @@
+amends "hk:/Config.pkl"
+
+import "hk:/Builtins.pkl"
+
+/// Быстрые проверки перед коммитом: только изменённые файлы.
+local quick = new Mapping<String, Step> {
+  ["trailing_whitespace"] = Builtins.trailing_whitespace
+  ["newlines"] = Builtins.newlines
+  ["oxfmt"] = (Builtins.oxfmt) {
+    glob = List("**/*.{ts,vue,css,json,jsonc,mjs,cjs}")
+    exclude = List("package-lock.json", "**/dist/**", "**/node_modules/**")
+  }
+  ["oxlint"] = (Builtins.ox_lint) {
+    exclude = List("**/dist/**", "**/node_modules/**")
+  }
+  ["typos"] = Builtins.typos
+  ["betterleaks"] {
+    check = "betterleaks fs --no-banner --exit-code=1 --redact {{files}}"
+  }
+}
+
+/// Полный офлайн-набор для pre-push: без сети и Docker.
+local offline = (quick) {
+  ["eslint"] {
+    glob = List("frontend/**/*.{ts,vue}")
+    check = "npm run lint --workspace frontend"
+  }
+  ["knip"] = Builtins.knip
+  ["dependency-cruiser"] {
+    check = "npx depcruise frontend/src backend/src --config .dependency-cruiser.cjs"
+  }
+  ["stylelint"] {
+    glob = List("frontend/src/**/*.{css,vue}")
+    check = "npx stylelint 'frontend/src/**/*.{css,vue}'"
+  }
+  ["hadolint"] = Builtins.hadolint
+  ["type-check"] {
+    check = "npm run type-check"
+  }
+  ["test"] {
+    check = "npm run test"
+  }
+}
+
+/// Всё, включая сетевые и Docker-проверки: используется `mise run check` и CI.
+local all = (offline) {
+  ["osv-scanner"] = Builtins.osv_scanner
+  ["betterleaks-full"] {
+    // hk дописывает список файлов; sh -c отбрасывает их и проверяет историю репозитория (без содержимого .git).
+    check = "sh -c 'betterleaks git . --no-banner --exit-code=1 --redact' sh"
+  }
+  ["arbitre"] {
+    glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml", ".github/dependabot.yml")
+    check = "arbitre {{files}}"
+  }
+  ["agnix"] {
+    check = "if command -v agnix >/dev/null; then agnix .; else echo 'agnix: пропуск, бинарник ставится только на Linux (см. mise.toml)'; fi"
+  }
+  ["build"] {
+    check = "npm run build"
+  }
+  ["docker-smoke"] {
+    check = "bash scripts/docker-smoke.sh"
+  }
+}
+
+hooks {
+  ["pre-commit"] {
+    steps = quick
+  }
+  ["commit-msg"] {
+    steps {
+      ["commitlint"] {
+        check = "npx commitlint --edit {{commit_msg_file}}"
+      }
+    }
+  }
+  ["pre-push"] {
+    steps = offline
+  }
+  ["fix"] {
+    steps = quick
+  }
+  ["check"] {
+    steps = all
+  }
+}
