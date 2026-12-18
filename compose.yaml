@@ -1,3 +1,5 @@
+name: calendar-booking
+
 services:
   backend:
     build:
