@@ -1,7 +1,21 @@
 # Инструкции для агентов
 
-- Структура: `frontend/` (Vue 3 + Vite + shadcn-vue), `backend/` (Hono). Общий `package-lock.json`, npm workspaces.
-- Проверки: `mise run check`. Фикс безопасных правил: `mise run fix`. Не запускать `knip --fix`.
-- Коммиты: Conventional Commits, subject на английском, заголовок ≤100 символов без точки.
-- Docker: контекст сборки — корень репозитория (`docker compose build`).
-- Не редактировать `.github/workflows/hexlet-check.yml`.
+Установка, команды, Docker и запуск тестов описаны в `README.md`. Команды здесь не дублируются.
+
+## Устройство
+
+- npm workspaces: `frontend/` (Vue 3 + Vite, алиас `@/` → `frontend/src`) и `backend/` (Hono). Backend запускается без сборки: `node backend/src/index.ts`.
+- Один `package-lock.json` в корне. Dev-инструменты (oxlint, oxfmt, commitlint, knip, stylelint) стоят в корне, runtime-зависимости — в workspace.
+- API пока не реализован. TypeSpec и orval не настроены.
+
+## Правила, которых нет в коде
+
+- Коммитить через `mise exec -- git commit`. Хуки hk не видят инструменты mise без этого, и `commit-msg`/`pre-commit` падают.
+- Коммиты и `git push` только с подтверждения пользователя. Не править `.github/workflows/hexlet-check.yml`.
+- Коммиты по Conventional Commits, subject на английском, заголовок до 100 символов без точки (`.commitlintrc.json`).
+- `knip --fix` не запускать.
+- ESLint не ловит неиспользуемые переменные: `eslint-plugin-oxlint` отключает эти правила и их покрывает oxlint.
+- Сгенерированный shadcn-код (`frontend/src/components/ui/**`, `frontend/src/lib/utils.ts`, `frontend/src/assets/main.css`) исключён из линтеров. Новые компоненты добавлять через `shadcn-vue add`, а не править вручную.
+- Настройки knip дублируются: корневой `knip.json` (секция `workspaces`), `frontend/knip.json`, `backend/knip.json`. Менять их вместе.
+- `osv-scanner.toml` — baseline с `ignoreUntil = 2027-03-18`. Новое исключение добавлять только с `reason`.
+- Контекст сборки Docker — корень репозитория, compose-проект называется `calendar-booking`.
