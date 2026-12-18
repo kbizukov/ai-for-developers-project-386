@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/.tmp
+**/*.tsbuildinfo
+.git
+.github
+.vscode
+.dockerignore
