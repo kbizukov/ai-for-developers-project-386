@@ -1,0 +1,9 @@
+[default]
+extend-ignore-re = ["(?i)\\bshadcn\\b"]
+
+[default.extend-words]
+arbitre = "arbitre"
+styl = "styl"
+
+[files]
+extend-exclude = ["package-lock.json", "frontend/src/components/ui/**", "dist/**"]

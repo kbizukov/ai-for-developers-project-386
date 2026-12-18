@@ -1,0 +1,58 @@
+# Baseline: уязвимости только в dev-цепочке (shadcn-vue/vue-metamorph, vite/stylus,
+# @vue/test-utils/js-beautify). В runtime-образы (nginx со статикой, backend на hono и zod@4) не попадают.
+# Пересмотреть до ignoreUntil; обновить зависимости раньше, если появятся безопасные версии.
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-03-18
+reason = "css-what (dev): shadcn-vue/vue-metamorph, нет безопасного обновления без смены мажорной версии"
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-03-18
+reason = "css-what (dev): shadcn-vue/vue-metamorph"
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-03-18
+reason = "css-what (dev): shadcn-vue/vue-metamorph"
+
+[[IgnoredVulns]]
+id = "GHSA-qr28-fpjm-wq7f"
+ignoreUntil = 2027-03-18
+reason = "decode-uri-component (dev): через stylus/source-map-resolve"
+
+[[IgnoredVulns]]
+id = "GHSA-vcc3-ghjq-m6fr"
+ignoreUntil = 2027-03-18
+reason = "decode-uri-component (dev): через stylus/source-map-resolve"
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+ignoreUntil = 2027-03-18
+reason = "glob (dev): @vue/test-utils/js-beautify, shadcn-vue, stylus"
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-18
+reason = "glob (dev): @vue/test-utils/js-beautify, shadcn-vue, stylus"
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2027-03-18
+reason = "glob (dev): @vue/test-utils/js-beautify"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-03-18
+reason = "minimatch (dev): @vue/test-utils/js-beautify/editorconfig"
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-03-18
+reason = "minimatch (dev): @vue/test-utils/js-beautify/editorconfig"
+
+[[IgnoredVulns]]
+id = "GHSA-mrhx-c7xc-m3w5"
+ignoreUntil = 2027-03-18
+reason = "zod@3 (dev): zod-to-json-schema через @typespec/openapi3; runtime использует zod@4"
