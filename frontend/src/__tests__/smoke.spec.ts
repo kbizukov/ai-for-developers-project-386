@@ -1,16 +1,25 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { PiniaColada } from '@pinia/colada'
 import { createPinia } from 'pinia'
 import App from '../App.vue'
 import router from '../router'
 
 describe('smoke', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('renders the home page', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => [] })),
+    )
     await router.push('/')
     await router.isReady()
 
     const wrapper = mount(App, {
-      global: { plugins: [createPinia(), router] },
+      global: { plugins: [createPinia(), PiniaColada, router] },
     })
 
     expect(wrapper.text()).toContain('Календарь звонков')
