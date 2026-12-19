@@ -57,7 +57,7 @@
     { "action": "shell", "resource": "git push *", "effect": "ask" },
     { "action": "shell", "resource": "rm *", "effect": "ask" },
 
-    // Запретить merge и push
+    // Запретить merge
     { "action": "shell", "resource": "git merge *", "effect": "deny" },
   ],
 }
