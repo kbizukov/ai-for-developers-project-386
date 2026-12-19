@@ -6,4 +6,4 @@ arbitre = "arbitre"
 styl = "styl"
 
 [files]
-extend-exclude = ["package-lock.json", "frontend/src/components/ui/**", "dist/**"]
+extend-exclude = ["package-lock.json", "frontend/src/components/ui/**", "dist/**", ".agents/**"]
