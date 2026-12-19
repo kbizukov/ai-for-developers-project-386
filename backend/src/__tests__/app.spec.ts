@@ -8,4 +8,33 @@ describe('api', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ status: 'ok' })
   })
+
+  it('lists meeting types', async () => {
+    const response = await app.request('/api/meeting-types')
+    const meetingTypes = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(meetingTypes.map((item: { title: string }) => item.title)).toEqual([
+      'Консультация',
+      'Разбор задачи по созвону',
+    ])
+  })
+
+  it('returns free slots for a meeting type', async () => {
+    const response = await app.request('/api/meeting-types/consultation/slots')
+    const slots = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(slots.length).toBeGreaterThan(0)
+    expect(Object.keys(slots[0]).sort()).toEqual(['end', 'start'])
+  })
+
+  it('answers 404 for an unknown meeting type', async () => {
+    const response = await app.request('/api/meeting-types/unknown/slots')
+
+    expect(response.status).toBe(404)
+    expect(await response.json()).toEqual({
+      error: { code: 'not_found', message: 'Тип встречи не найден' },
+    })
+  })
 })
