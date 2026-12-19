@@ -11,10 +11,10 @@ describe('api', () => {
 
   it('lists meeting types', async () => {
     const response = await app.request('/api/meeting-types')
-    const meetingTypes = await response.json()
+    const meetingTypes = (await response.json()) as { title: string }[]
 
     expect(response.status).toBe(200)
-    expect(meetingTypes.map((item: { title: string }) => item.title)).toEqual([
+    expect(meetingTypes.map((item) => item.title)).toEqual([
       'Консультация',
       'Разбор задачи по созвону',
     ])
@@ -22,7 +22,7 @@ describe('api', () => {
 
   it('returns free slots for a meeting type', async () => {
     const response = await app.request('/api/meeting-types/consultation/slots')
-    const slots = await response.json()
+    const slots = (await response.json()) as { start: string; end: string }[]
 
     expect(response.status).toBe(200)
     expect(slots.length).toBeGreaterThan(0)
