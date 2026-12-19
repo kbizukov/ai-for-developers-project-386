@@ -52,11 +52,12 @@
     { "action": "shell", "resource": "pdm run mypy *", "effect": "allow" },
 
     // Запрос для pull и rm
+    { "action": "shell", "resource": "git commit *", "effect": "ask" },
     { "action": "shell", "resource": "git pull *", "effect": "ask" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
     { "action": "shell", "resource": "rm *", "effect": "ask" },
 
     // Запретить merge и push
     { "action": "shell", "resource": "git merge *", "effect": "deny" },
-    { "action": "shell", "resource": "git push *", "effect": "deny" },
   ],
 }
