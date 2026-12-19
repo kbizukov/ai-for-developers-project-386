@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { computeSlots } from './slots.ts'
 
-export interface MeetingType {
+interface MeetingType {
   id: string
   title: string
   description: string
