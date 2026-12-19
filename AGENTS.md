@@ -19,3 +19,17 @@
 - Настройки knip дублируются: корневой `knip.json` (секция `workspaces`), `frontend/knip.json`, `backend/knip.json`. Менять их вместе.
 - `osv-scanner.toml` — baseline с `ignoreUntil = 2027-03-18`. Новое исключение добавлять только с `reason`.
 - Контекст сборки Docker — корень репозитория, compose-проект называется `calendar-booking`.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues в `kbizukov/ai-for-developers-project-386`, через `gh`. См. `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Стандартные метки: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. См. `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` и `docs/adr/` в корне (создаются по мере необходимости). См. `docs/agents/domain.md`.
