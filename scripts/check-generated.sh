@@ -3,7 +3,7 @@ set -euo pipefail
 
 npm run generate
 
-changes="$(git status --porcelain -- api frontend/src/api/generated)"
+changes="$(git status --porcelain)"
 
 if [ -n "$changes" ]; then
   echo "$changes"
