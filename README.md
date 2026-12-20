@@ -165,6 +165,9 @@ mise run dev:backend      # только бэкенд: npm run dev --workspace b
 mise run dev:frontend     # только фронтенд: npm run dev --workspace frontend
 mise run check            # формат, линт, типы, тесты, сборка фронтенда
 mise run test             # тесты фронтенда и бэкенда
+mise run verify           # линтер, проверка типов, API- и контрактные тесты
+mise run generate         # перегенерировать api/openapi.yaml и клиент orval из api/main.tsp
+mise run generate:check   # проверить, что закоммиченные артефакты совпадают с генерацией
 cd frontend && npx vitest run smoke   # один тест (фильтр по имени файла), из папки workspace
 mise run fix              # безопасные автоисправления (hk fix --all)
 mise run build            # сборка фронтенда в frontend/dist

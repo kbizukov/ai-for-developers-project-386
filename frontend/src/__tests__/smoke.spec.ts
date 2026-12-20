@@ -13,7 +13,7 @@ describe('smoke', () => {
   it('renders the home page', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: true, json: async () => [] })),
+      vi.fn(async () => new Response('[]', { headers: { 'content-type': 'application/json' } })),
     )
     await router.push('/')
     await router.isReady()

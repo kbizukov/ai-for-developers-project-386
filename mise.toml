@@ -47,6 +47,18 @@ run = "hk fix --all"
 description = "Запустить тесты фронтенда и бэкенда"
 run = "npm run test"
 
+[tasks.verify]
+description = "Линтер, проверка типов, API- и контрактные тесты"
+run = ["npm run lint", "npm run type-check", "npm run test"]
+
+[tasks.generate]
+description = "Перегенерировать api/openapi.yaml и клиент orval из api/main.tsp"
+run = "npm run generate"
+
+[tasks."generate:check"]
+description = "Проверить, что закоммиченные артефакты совпадают с генерацией"
+run = "bash scripts/check-generated.sh"
+
 [tasks.hooks]
 description = "Установить git-хуки hk через mise"
 run = "hk install --mise"
