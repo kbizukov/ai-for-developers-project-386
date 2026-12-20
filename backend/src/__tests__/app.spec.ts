@@ -252,6 +252,88 @@ describe('api', () => {
       expect(response.status).toBe(409)
     })
 
+    it('answers 409 when a booking partially overlaps an existing one of another meeting type', async () => {
+      const shortId = await createdMeetingTypeId(45)
+      const longId = await createdMeetingTypeId(60)
+
+      const first = await createBooking({
+        meetingTypeId: shortId,
+        start: '2026-12-22T07:00:00.000Z',
+        ...validGuest,
+      })
+      const overlapping = await createBooking({
+        meetingTypeId: longId,
+        start: '2026-12-22T07:30:00.000Z',
+        ...validGuest,
+      })
+
+      expect(first.status).toBe(201)
+      expect(overlapping.status).toBe(409)
+      expect((await overlapping.json()) as { error: { code: string } }).toMatchObject({
+        error: { code: 'conflict' },
+      })
+    })
+
+    it('treats intervals as half-open: a start at the end of a booking is allowed', async () => {
+      const longId = await createdMeetingTypeId(60)
+      const shortId = await createdMeetingTypeId(30)
+
+      const first = await createBooking({
+        meetingTypeId: longId,
+        start: '2026-12-22T08:00:00.000Z',
+        ...validGuest,
+      })
+      const blocked = await createBooking({
+        meetingTypeId: shortId,
+        start: '2026-12-22T08:30:00.000Z',
+        ...validGuest,
+      })
+      const backToBack = await createBooking({
+        meetingTypeId: shortId,
+        start: '2026-12-22T09:00:00.000Z',
+        ...validGuest,
+      })
+
+      expect(first.status).toBe(201)
+      expect(blocked.status).toBe(409)
+      expect(backToBack.status).toBe(201)
+    })
+
+    it('answers exactly one 201 and one 409 for two parallel requests on the same slot', async () => {
+      const meetingTypeId = await createdMeetingTypeId(45)
+      const body = { meetingTypeId, start: '2026-12-22T10:00:00.000Z', ...validGuest }
+
+      const statuses = (await Promise.all([createBooking(body), createBooking(body)]))
+        .map((response) => response.status)
+        .sort()
+
+      expect(statuses).toEqual([201, 409])
+    })
+
+    it('answers exactly one 201 and one 409 for parallel requests on overlapping slots of different types', async () => {
+      const shortId = await createdMeetingTypeId(45)
+      const longId = await createdMeetingTypeId(60)
+
+      const statuses = (
+        await Promise.all([
+          createBooking({
+            meetingTypeId: shortId,
+            start: '2026-12-22T11:00:00.000Z',
+            ...validGuest,
+          }),
+          createBooking({
+            meetingTypeId: longId,
+            start: '2026-12-22T11:30:00.000Z',
+            ...validGuest,
+          }),
+        ])
+      )
+        .map((response) => response.status)
+        .sort()
+
+      expect(statuses).toEqual([201, 409])
+    })
+
     it('answers 404 not_found for an unknown meeting type', async () => {
       const response = await createBooking({
         meetingTypeId: '6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01',

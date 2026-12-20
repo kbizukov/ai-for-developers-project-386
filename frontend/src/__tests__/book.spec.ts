@@ -211,6 +211,25 @@ describe('booking page', () => {
     expect(wrapper.text()).toContain('Не удалось записаться')
   })
 
+  it('shows a Russian conflict message and reloads the slots after a 409', async () => {
+    const fetchMock = stubDefaultApi(() =>
+      jsonResponse({ error: { code: 'conflict', message: 'boom' } }, 409),
+    )
+
+    const wrapper = mountBook()
+    await flushPromises()
+    const slotLoadsBefore = fetchMock.mock.calls.filter(([url]) => url === slotsUrl).length
+    await fillForm(wrapper, { guestName: 'Иван Петров', guestEmail: 'ivan@example.com' })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Вы записаны')
+    expect(wrapper.text()).toContain('Этот слот уже занят')
+    expect(wrapper.text()).not.toContain('Не удалось записаться')
+    const slotLoadsAfter = fetchMock.mock.calls.filter(([url]) => url === slotsUrl).length
+    expect(slotLoadsAfter).toBeGreaterThan(slotLoadsBefore)
+  })
+
   it('reloads the free slots from the server after a successful booking', async () => {
     const fetchMock = stubDefaultApi()
 

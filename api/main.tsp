@@ -96,6 +96,17 @@ model ErrorResponse {
   error: ErrorDetail;
 }
 
+/** Слот уже занят или пересекается с существующей записью любого типа встречи. */
+model ConflictErrorDetail {
+  code: "conflict";
+  message: string;
+}
+
+/** Ответ `409`: запись пересекается с существующей или слот не свободен. */
+model ConflictErrorResponse {
+  error: ConflictErrorDetail;
+}
+
 @route("/api/meeting-types")
 namespace MeetingTypes {
   @get
@@ -127,7 +138,7 @@ namespace MeetingTypes {
 
 @route("/api/bookings")
 namespace Bookings {
-  /** Создать запись на свободный слот. Слот, который не свободен, отклоняется с `409`. */
+  /** Создать запись на свободный слот. Слот, который не свободен или пересекается с записью любого типа, отклоняется с `409` и кодом `conflict`. */
   @post
   op create(@body body: CreateBooking): {
     @statusCode statusCode: 201;
@@ -140,6 +151,6 @@ namespace Bookings {
     @body body: ErrorResponse;
   } | {
     @statusCode statusCode: 409;
-    @body body: ErrorResponse;
+    @body body: ConflictErrorResponse;
   };
 }
