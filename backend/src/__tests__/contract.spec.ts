@@ -189,6 +189,7 @@ describe('contract: POST /api/meeting-types', () => {
 
   it.each([
     ['empty title', { ...validBody, title: '' }],
+    ['whitespace-only title', { ...validBody, title: '   ' }],
     ['title longer than 100 characters', { ...validBody, title: 'а'.repeat(101) }],
     ['description longer than 500 characters', { ...validBody, description: 'а'.repeat(501) }],
     ['duration below 15', { ...validBody, durationMinutes: 10 }],
@@ -308,13 +309,12 @@ describe('contract: POST /api/bookings', () => {
 
   it.each([
     ['empty guest name', { guestName: '' }],
+    ['whitespace-only guest name', { guestName: '   ' }],
     ['guest name longer than 100 characters', { guestName: 'а'.repeat(101) }],
     ['invalid guest email', { guestEmail: 'ivan.example.com' }],
     ['meetingTypeId that is not a UUID', { meetingTypeId: 'unknown' }],
     ['start that is not a UTC timestamp', { start: '2026-12-19 07:00' }],
     ['start with a non-UTC offset', { start: '2026-12-19T10:00:00+03:00' }],
-    ['empty guest name', { guestName: '' }],
-    ['guest name longer than 100 characters', { guestName: 'а'.repeat(101) }],
     ['missing meetingTypeId', { meetingTypeId: undefined }],
   ])('answers 400 with the documented error for %s', async (_name, override) => {
     const { meetingTypeId, start } = await createMeetingTypeWithFirstSlot()

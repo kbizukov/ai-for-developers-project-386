@@ -30,6 +30,7 @@ model MeetingType {
 
 /** Тело запроса на создание типа встречи. */
 model CreateMeetingType {
+  /** От 1 до 100 символов после обрезки пробелов по краям; строка из одних пробелов отклоняется. */
   @minLength(1)
   @maxLength(100)
   title: string;
@@ -78,6 +79,7 @@ model CreateBooking {
 
   start: utcDateTime;
 
+  /** От 1 до 100 символов после обрезки пробелов по краям; строка из одних пробелов отклоняется. */
   @minLength(1)
   @maxLength(100)
   guestName: string;

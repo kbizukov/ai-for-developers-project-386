@@ -199,6 +199,7 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          description: От 1 до 100 символов после обрезки пробелов по краям; строка из одних пробелов отклоняется.
         guestEmail:
           type: string
           format: email
@@ -214,6 +215,7 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          description: От 1 до 100 символов после обрезки пробелов по краям; строка из одних пробелов отклоняется.
         description:
           type: string
           minLength: 0

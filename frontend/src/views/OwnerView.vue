@@ -62,8 +62,9 @@ const {
 function validate() {
   const next: typeof errors.value = {}
   const duration = Number(form.duration)
+  const title = form.title.trim()
 
-  if (form.title.length < 1 || form.title.length > 100) {
+  if (title.length < 1 || title.length > 100) {
     next.title = 'Название: от 1 до 100 символов'
   }
   if (form.description.length > 500) {
@@ -84,7 +85,7 @@ function submit() {
   }
   createMeetingType({
     createMeetingType: {
-      title: form.title,
+      title: form.title.trim(),
       description: form.description,
       durationMinutes: Number(form.duration),
     },

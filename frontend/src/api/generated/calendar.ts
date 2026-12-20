@@ -56,6 +56,7 @@ export interface CreateBooking {
   meetingTypeId: string
   start: string
   /**
+   * От 1 до 100 символов после обрезки пробелов по краям; строка из одних пробелов отклоняется.
    * @minLength 1
    * @maxLength 100
    */
@@ -68,6 +69,7 @@ export interface CreateBooking {
  */
 export interface CreateMeetingType {
   /**
+   * От 1 до 100 символов после обрезки пробелов по краям; строка из одних пробелов отклоняется.
    * @minLength 1
    * @maxLength 100
    */

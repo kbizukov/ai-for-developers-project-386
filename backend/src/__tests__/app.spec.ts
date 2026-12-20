@@ -68,6 +68,16 @@ describe('api', () => {
     expect(listed.map((item) => item.id)).toContain(meetingType.id)
   })
 
+  it('counts title length after trimming surrounding spaces', async () => {
+    const response = await createMeetingType({
+      ...validMeetingType,
+      title: `  ${'а'.repeat(100)}  `,
+    })
+
+    expect(response.status).toBe(201)
+    expect(((await response.json()) as { title: string }).title).toBe('а'.repeat(100))
+  })
+
   it('accepts an empty description', async () => {
     const response = await createMeetingType({ ...validMeetingType, description: '' })
 
@@ -76,7 +86,12 @@ describe('api', () => {
 
   it.each([
     ['empty title', { ...validMeetingType, title: '' }],
+    ['whitespace-only title', { ...validMeetingType, title: '   ' }],
     ['title longer than 100 characters', { ...validMeetingType, title: 'а'.repeat(101) }],
+    [
+      'title longer than 100 characters after trimming',
+      { ...validMeetingType, title: ` ${'а'.repeat(101)} ` },
+    ],
     [
       'description longer than 500 characters',
       { ...validMeetingType, description: 'а'.repeat(501) },
@@ -372,6 +387,7 @@ describe('api', () => {
 
     it.each([
       ['empty guest name', { guestName: '' }],
+      ['whitespace-only guest name', { guestName: '   ' }],
       ['guest name longer than 100 characters', { guestName: 'а'.repeat(101) }],
       ['invalid guest email', { guestEmail: 'ivan.example.com' }],
       ['missing guest email', { guestEmail: undefined }],

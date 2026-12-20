@@ -115,6 +115,22 @@ describe('owner page', () => {
     expect(wrapper.text()).toContain('Название: от 1 до 100 символов')
   })
 
+  it('does not send the form when the title is only spaces', async () => {
+    const fetchMock = stubApi(() => jsonResponse([]))
+
+    const wrapper = mountOwner()
+    await flushPromises()
+    await fillForm(wrapper, { title: '   ', description: '', duration: '45' })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      '/api/meeting-types',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(wrapper.text()).toContain('Название: от 1 до 100 символов')
+  })
+
   it('rejects a description longer than 500 characters', async () => {
     stubApi(() => jsonResponse([]))
 

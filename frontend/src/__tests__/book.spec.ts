@@ -121,6 +121,19 @@ describe('booking page', () => {
     expect(wrapper.text()).toContain('Имя: от 1 до 100 символов')
   })
 
+  it('does not send the form when the name is only spaces', async () => {
+    const fetchMock = stubDefaultApi()
+
+    const wrapper = mountBook()
+    await flushPromises()
+    await fillForm(wrapper, { guestName: '   ', guestEmail: 'ivan@example.com' })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(bookingPosts(fetchMock)).toHaveLength(0)
+    expect(wrapper.text()).toContain('Имя: от 1 до 100 символов')
+  })
+
   it('rejects a name longer than 100 characters', async () => {
     const fetchMock = stubDefaultApi()
 

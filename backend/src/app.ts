@@ -11,7 +11,7 @@ interface MeetingType {
 }
 
 const createMeetingTypeSchema = z.object({
-  title: z.string().min(1).max(100),
+  title: z.string().trim().min(1).max(100),
   description: z.string().max(500),
   durationMinutes: z
     .number()
@@ -34,7 +34,7 @@ interface Booking {
 const createBookingSchema = z.object({
   meetingTypeId: z.uuid(),
   start: z.iso.datetime(),
-  guestName: z.string().min(1).max(100),
+  guestName: z.string().trim().min(1).max(100),
   guestEmail: z.email(),
 })
 
