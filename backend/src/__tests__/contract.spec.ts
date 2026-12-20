@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
-import { app } from '../app.ts'
+import { app, resetStore } from '../app.ts'
+
+beforeEach(() => {
+  resetStore()
+})
 
 interface SchemaObject {
   type?: string

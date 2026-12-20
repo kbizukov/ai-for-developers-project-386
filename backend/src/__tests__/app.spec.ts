@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { app } from '../app.ts'
+import { app, resetStore } from '../app.ts'
+
+beforeEach(() => {
+  resetStore()
+})
 
 const validMeetingType = {
   title: 'Консультация',

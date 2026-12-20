@@ -41,6 +41,11 @@ const createBookingSchema = z.object({
 const meetingTypes: MeetingType[] = []
 const bookings: Booking[] = []
 
+export function resetStore() {
+  meetingTypes.length = 0
+  bookings.length = 0
+}
+
 function freeSlots(meetingType: MeetingType, now: Date) {
   return computeSlots(meetingType.durationMinutes, now).filter(
     (slot) =>
