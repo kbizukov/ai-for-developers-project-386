@@ -31,6 +31,12 @@ interface OpenApiDocument {
     '/api/meeting-types/{id}/slots': {
       get: { responses: Responses }
     }
+    '/api/bookings': {
+      post: {
+        requestBody: { content: Record<string, { schema: SchemaObject }> }
+        responses: Responses
+      }
+    }
   }
   components: { schemas: Record<string, SchemaObject> }
 }
@@ -231,5 +237,76 @@ describe('contract: GET /api/meeting-types/{id}/slots', () => {
     expect(response.status).toBe(404)
     expect(findProblems(notFound, body, 'body')).toEqual([])
     expect((body as { error: { code: string } }).error.code).toBe('not_found')
+  })
+})
+
+describe('contract: POST /api/bookings', () => {
+  const operation = spec.paths['/api/bookings'].post
+  const requestSchema = operation.requestBody.content['application/json'].schema
+  const created = operation.responses['201'].content['application/json'].schema
+  const badRequest = operation.responses['400'].content['application/json'].schema
+
+  async function createMeetingTypeWithFirstSlot() {
+    const created = await app.request('/api/meeting-types', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Консультация', description: '', durationMinutes: 45 }),
+    })
+    const meetingTypeId = ((await created.json()) as { id: string }).id
+    const slots = (await (
+      await app.request(`/api/meeting-types/${meetingTypeId}/slots`)
+    ).json()) as {
+      start: string
+    }[]
+    return { meetingTypeId, start: slots[0].start }
+  }
+
+  function post(body: unknown) {
+    return app.request('/api/bookings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  }
+
+  it('answers 201 with a body matching the documented schema', async () => {
+    const { meetingTypeId, start } = await createMeetingTypeWithFirstSlot()
+    const requestBody = {
+      meetingTypeId,
+      start,
+      guestName: 'Иван Петров',
+      guestEmail: 'ivan@example.com',
+    }
+    expect(findProblems(requestSchema, requestBody, 'request')).toEqual([])
+
+    const response = await post(requestBody)
+    const body: unknown = await response.json()
+
+    expect(response.status).toBe(201)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(findProblems(created, body, 'body')).toEqual([])
+  })
+
+  it.each([
+    ['empty guest name', { guestName: '' }],
+    ['guest name longer than 100 characters', { guestName: 'а'.repeat(101) }],
+    ['invalid guest email', { guestEmail: 'ivan.example.com' }],
+    ['meetingTypeId that is not a UUID', { meetingTypeId: 'unknown' }],
+    ['start that is not a UTC timestamp', { start: '2026-12-19 07:00' }],
+  ])('answers 400 with the documented error for %s', async (_name, override) => {
+    const { meetingTypeId, start } = await createMeetingTypeWithFirstSlot()
+
+    const response = await post({
+      meetingTypeId,
+      start,
+      guestName: 'Иван Петров',
+      guestEmail: 'ivan@example.com',
+      ...override,
+    })
+    const json: unknown = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(findProblems(badRequest, json, 'body')).toEqual([])
+    expect((json as { error: { code: string } }).error.code).toBe('invalid_request')
   })
 })

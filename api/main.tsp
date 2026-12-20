@@ -50,6 +50,42 @@ model Slot {
   end: utcDateTime;
 }
 
+/** Запись гостя на свободный слот. */
+model Booking {
+  @format("uuid")
+  id: string;
+
+  @format("uuid")
+  meetingTypeId: string;
+
+  start: utcDateTime;
+  end: utcDateTime;
+
+  @minLength(1)
+  @maxLength(100)
+  guestName: string;
+
+  @format("email")
+  guestEmail: string;
+
+  createdAt: utcDateTime;
+}
+
+/** Тело запроса на создание записи. `start` — начало свободного слота в UTC. */
+model CreateBooking {
+  @format("uuid")
+  meetingTypeId: string;
+
+  start: utcDateTime;
+
+  @minLength(1)
+  @maxLength(100)
+  guestName: string;
+
+  @format("email")
+  guestEmail: string;
+}
+
 model ErrorDetail {
   code: string;
   message: string;
@@ -85,6 +121,25 @@ namespace MeetingTypes {
     @body body: Slot[];
   } | {
     @statusCode statusCode: 404;
+    @body body: ErrorResponse;
+  };
+}
+
+@route("/api/bookings")
+namespace Bookings {
+  /** Создать запись на свободный слот. Слот, который не свободен, отклоняется с `409`. */
+  @post
+  op create(@body body: CreateBooking): {
+    @statusCode statusCode: 201;
+    @body body: Booking;
+  } | {
+    @statusCode statusCode: 400;
+    @body body: ErrorResponse;
+  } | {
+    @statusCode statusCode: 404;
+    @body body: ErrorResponse;
+  } | {
+    @statusCode statusCode: 409;
     @body body: ErrorResponse;
   };
 }

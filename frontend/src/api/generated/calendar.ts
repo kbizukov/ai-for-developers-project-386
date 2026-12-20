@@ -11,6 +11,37 @@ import { toValue as toColadaValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 /**
+ * Запись гостя на свободный слот.
+ */
+export interface Booking {
+  id: string
+  meetingTypeId: string
+  start: string
+  end: string
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  guestName: string
+  guestEmail: string
+  createdAt: string
+}
+
+/**
+ * Тело запроса на создание записи. `start` — начало свободного слота в UTC.
+ */
+export interface CreateBooking {
+  meetingTypeId: string
+  start: string
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  guestName: string
+  guestEmail: string
+}
+
+/**
  * Тело запроса на создание типа встречи.
  */
 export interface CreateMeetingType {
@@ -108,6 +139,121 @@ const getHeaders = (
     RequestInit['headers'],
     Record<string, unknown>
   >
+}
+
+export type bookingsCreateResponse201 = {
+  data: Booking
+  status: 201
+}
+
+export type bookingsCreateResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type bookingsCreateResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type bookingsCreateResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type bookingsCreateResponseSuccess = bookingsCreateResponse201 & {
+  headers: Headers
+}
+export type bookingsCreateResponseError = (
+  | bookingsCreateResponse400
+  | bookingsCreateResponse404
+  | bookingsCreateResponse409
+) & {
+  headers: Headers
+}
+
+export const getBookingsCreateUrl = () => {
+  return `/api/bookings`
+}
+
+/**
+ * Создать запись на свободный слот. Слот, который не свободен, отклоняется с `409`.
+ */
+export const bookingsCreate = async (
+  createBooking: CreateBooking,
+  options?: RequestInit,
+): Promise<bookingsCreateResponseSuccess> => {
+  const res = await fetch(getBookingsCreateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createBooking),
+  })
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text()
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: bookingsCreateResponseError['data']; status?: number } =
+      new globalThis.Error()
+    err.status = res.status
+    try {
+      err.info = body ? JSON.parse(body) : {}
+    } catch (cause) {
+      Object.defineProperty(err, 'cause', { value: cause, configurable: true, writable: true })
+    }
+    throw err
+  }
+  const data: bookingsCreateResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as bookingsCreateResponseSuccess
+}
+
+export type BookingsCreateMutationVariables = {
+  createBooking: Parameters<typeof bookingsCreate>[0]
+}
+
+export function getBookingsCreateMutationOptions<
+  TError = globalThis.Error,
+  TContext extends Record<string, unknown> = Record<string, never>,
+>(coladaOptions?: {
+  mutation?: Omit<
+    UseMutationOptions<
+      Awaited<ReturnType<typeof bookingsCreate>>,
+      BookingsCreateMutationVariables,
+      TError,
+      TContext
+    >,
+    'mutation'
+  >
+  request?: Parameters<typeof bookingsCreate>[1]
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof bookingsCreate>>,
+  BookingsCreateMutationVariables,
+  TError,
+  TContext
+> {
+  const coladaRequest = bookingsCreate
+  return {
+    ...coladaOptions?.mutation,
+    mutation: (coladaVariables: BookingsCreateMutationVariables) =>
+      coladaRequest(coladaVariables.createBooking, coladaOptions?.request),
+  }
+}
+
+export function useBookingsCreate<
+  TError = globalThis.Error,
+  TContext extends Record<string, unknown> = Record<string, never>,
+>(coladaOptions?: {
+  mutation?: Omit<
+    UseMutationOptions<
+      Awaited<ReturnType<typeof bookingsCreate>>,
+      BookingsCreateMutationVariables,
+      TError,
+      TContext
+    >,
+    'mutation'
+  >
+  request?: Parameters<typeof bookingsCreate>[1]
+}) {
+  return useColadaMutation(getBookingsCreateMutationOptions(coladaOptions))
 }
 
 export type meetingTypesListResponse200 = {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { app } from '../app.ts'
 
 const validMeetingType = {
@@ -163,6 +163,129 @@ describe('api', () => {
         end: '2026-12-19T08:30:00.000Z',
       })
       expect(slots.at(-1)?.end).toBe('2027-01-01T15:00:00.000Z')
+    })
+  })
+
+  describe('bookings over HTTP', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    async function createdMeetingTypeId(durationMinutes = 45) {
+      const created = await createMeetingType({ ...validMeetingType, durationMinutes })
+      return ((await created.json()) as { id: string }).id
+    }
+
+    function createBooking(body: unknown) {
+      return app.request('/api/bookings', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    }
+
+    const validGuest = { guestName: 'Иван Петров', guestEmail: 'ivan@example.com' }
+
+    it('creates a booking for a free slot and answers 201 with its interval', async () => {
+      const meetingTypeId = await createdMeetingTypeId(45)
+
+      const response = await createBooking({
+        meetingTypeId,
+        start: '2026-12-19T07:00:00.000Z',
+        ...validGuest,
+      })
+      const booking = (await response.json()) as Record<string, unknown>
+
+      expect(response.status).toBe(201)
+      expect(booking).toMatchObject({
+        meetingTypeId,
+        start: '2026-12-19T07:00:00.000Z',
+        end: '2026-12-19T07:45:00.000Z',
+        ...validGuest,
+      })
+      expect(booking.id).toMatch(/^[0-9a-f-]{36}$/)
+    })
+
+    it('removes the booked slot from the free slots of its meeting type', async () => {
+      const meetingTypeId = await createdMeetingTypeId(45)
+
+      await createBooking({ meetingTypeId, start: '2026-12-19T07:00:00.000Z', ...validGuest })
+      const slots = (await (
+        await app.request(`/api/meeting-types/${meetingTypeId}/slots`)
+      ).json()) as {
+        start: string
+      }[]
+
+      expect(slots.map((slot) => slot.start)).not.toContain('2026-12-19T07:00:00.000Z')
+      expect(slots.map((slot) => slot.start)).not.toContain('2026-12-19T07:30:00.000Z')
+      expect(slots[0].start).toBe('2026-12-19T08:00:00.000Z')
+      expect(slots).toHaveLength(14 * 15 - 2)
+    })
+
+    it('answers 409 conflict when the slot is already booked', async () => {
+      const meetingTypeId = await createdMeetingTypeId(45)
+      const body = { meetingTypeId, start: '2026-12-19T07:00:00.000Z', ...validGuest }
+
+      await createBooking(body)
+      const response = await createBooking(body)
+
+      expect(response.status).toBe(409)
+      expect((await response.json()) as { error: { code: string } }).toMatchObject({
+        error: { code: 'conflict' },
+      })
+    })
+
+    it('answers 409 conflict for a start that is not a free slot', async () => {
+      const meetingTypeId = await createdMeetingTypeId(45)
+
+      const response = await createBooking({
+        meetingTypeId,
+        start: '2026-12-19T07:10:00.000Z',
+        ...validGuest,
+      })
+
+      expect(response.status).toBe(409)
+    })
+
+    it('answers 404 not_found for an unknown meeting type', async () => {
+      const response = await createBooking({
+        meetingTypeId: '6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01',
+        start: '2026-12-19T07:00:00.000Z',
+        ...validGuest,
+      })
+
+      expect(response.status).toBe(404)
+      expect(await response.json()).toEqual({
+        error: { code: 'not_found', message: 'Тип встречи не найден' },
+      })
+    })
+
+    it.each([
+      ['empty guest name', { guestName: '' }],
+      ['guest name longer than 100 characters', { guestName: 'а'.repeat(101) }],
+      ['invalid guest email', { guestEmail: 'ivan.example.com' }],
+      ['missing guest email', { guestEmail: undefined }],
+      ['meetingTypeId that is not a UUID', { meetingTypeId: 'unknown' }],
+      ['start that is not a timestamp', { start: 'завтра' }],
+    ])('answers 400 invalid_request for %s', async (_name, override) => {
+      const meetingTypeId = await createdMeetingTypeId(45)
+
+      const response = await createBooking({
+        meetingTypeId,
+        start: '2026-12-19T07:00:00.000Z',
+        ...validGuest,
+        ...override,
+      })
+
+      expect(response.status).toBe(400)
+      expect((await response.json()) as { error: { code: string } }).toMatchObject({
+        error: { code: 'invalid_request' },
+      })
     })
   })
 })

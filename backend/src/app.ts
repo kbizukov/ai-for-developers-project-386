@@ -21,7 +21,36 @@ const createMeetingTypeSchema = z.object({
     .refine((value) => value % 15 === 0),
 })
 
+interface Booking {
+  id: string
+  meetingTypeId: string
+  start: string
+  end: string
+  guestName: string
+  guestEmail: string
+  createdAt: string
+}
+
+const createBookingSchema = z.object({
+  meetingTypeId: z.uuid(),
+  start: z.iso.datetime(),
+  guestName: z.string().min(1).max(100),
+  guestEmail: z.email(),
+})
+
 const meetingTypes: MeetingType[] = []
+const bookings: Booking[] = []
+
+function freeSlots(meetingType: MeetingType, now: Date) {
+  return computeSlots(meetingType.durationMinutes, now).filter(
+    (slot) =>
+      !bookings.some(
+        (booking) =>
+          Date.parse(slot.start) < Date.parse(booking.end) &&
+          Date.parse(booking.start) < Date.parse(slot.end),
+      ),
+  )
+}
 
 export const app = new Hono()
 
@@ -56,5 +85,47 @@ app.get('/api/meeting-types/:id/slots', (c) => {
     return c.json({ error: { code: 'not_found', message: 'Тип встречи не найден' } }, 404)
   }
 
-  return c.json(computeSlots(meetingType.durationMinutes, new Date()))
+  return c.json(freeSlots(meetingType, new Date()))
+})
+
+app.post('/api/bookings', async (c) => {
+  const parsed = createBookingSchema.safeParse(await c.req.json().catch(() => null))
+
+  if (!parsed.success) {
+    return c.json(
+      { error: { code: 'invalid_request', message: 'Некорректные данные записи' } },
+      400,
+    )
+  }
+
+  const { meetingTypeId, guestName, guestEmail } = parsed.data
+  const meetingType = meetingTypes.find((item) => item.id === meetingTypeId)
+
+  if (!meetingType) {
+    return c.json({ error: { code: 'not_found', message: 'Тип встречи не найден' } }, 404)
+  }
+
+  const start = new Date(parsed.data.start).toISOString()
+  const now = new Date()
+  const slot = freeSlots(meetingType, now).find((item) => item.start === start)
+
+  if (!slot) {
+    return c.json(
+      { error: { code: 'conflict', message: 'Слот уже занят или недоступен для записи' } },
+      409,
+    )
+  }
+
+  const booking: Booking = {
+    id: crypto.randomUUID(),
+    meetingTypeId,
+    start: slot.start,
+    end: slot.end,
+    guestName,
+    guestEmail,
+    createdAt: now.toISOString(),
+  }
+  bookings.push(booking)
+
+  return c.json(booking, 201)
 })
