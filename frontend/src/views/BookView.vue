@@ -41,6 +41,10 @@ const booking = ref<Booking | null>(null)
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+function isConflict(error: unknown) {
+  return (error as { status?: number } | null)?.status === 409
+}
+
 const {
   mutate: createBooking,
   isLoading: isBooking,
@@ -54,8 +58,21 @@ const {
         key: getMeetingTypesSlotsQueryKey(response.data.meetingTypeId),
       })
     },
+    onError: (error) => {
+      if (isConflict(error) && meetingTypeId.value) {
+        queryCache.invalidateQueries({
+          key: getMeetingTypesSlotsQueryKey(meetingTypeId.value),
+        })
+      }
+    },
   },
 })
+
+const bookingErrorMessage = computed(() =>
+  isConflict(bookingError.value)
+    ? 'Этот слот уже занят. Список слотов обновлён, выберите другое время.'
+    : 'Не удалось записаться. Попробуйте ещё раз.',
+)
 
 function validate() {
   const next: typeof errors.value = {}
@@ -144,7 +161,7 @@ function submit() {
           </div>
 
           <Alert v-if="bookingError" variant="destructive">
-            <AlertDescription>Не удалось записаться. Попробуйте ещё раз.</AlertDescription>
+            <AlertDescription>{{ bookingErrorMessage }}</AlertDescription>
           </Alert>
 
           <Button type="submit" class="self-start" :disabled="isBooking">

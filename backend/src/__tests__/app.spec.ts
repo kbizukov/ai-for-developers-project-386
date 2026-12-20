@@ -7,8 +7,24 @@ const validMeetingType = {
   durationMinutes: 45,
 }
 
+interface OwnerBooking {
+  meetingType: { id: string; title: string; durationMinutes: number }
+  start: string
+  end: string
+  guestName: string
+  guestEmail: string
+}
+
 function createMeetingType(body: unknown) {
   return app.request('/api/meeting-types', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+function createBooking(body: unknown) {
+  return app.request('/api/bookings', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -181,14 +197,6 @@ describe('api', () => {
       return ((await created.json()) as { id: string }).id
     }
 
-    function createBooking(body: unknown) {
-      return app.request('/api/bookings', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-    }
-
     const validGuest = { guestName: 'Иван Петров', guestEmail: 'ivan@example.com' }
 
     it('creates a booking for a free slot and answers 201 with its interval', async () => {
@@ -250,6 +258,88 @@ describe('api', () => {
       })
 
       expect(response.status).toBe(409)
+    })
+
+    it('answers 409 when a booking partially overlaps an existing one of another meeting type', async () => {
+      const shortId = await createdMeetingTypeId(45)
+      const longId = await createdMeetingTypeId(60)
+
+      const first = await createBooking({
+        meetingTypeId: shortId,
+        start: '2026-12-22T07:00:00.000Z',
+        ...validGuest,
+      })
+      const overlapping = await createBooking({
+        meetingTypeId: longId,
+        start: '2026-12-22T07:30:00.000Z',
+        ...validGuest,
+      })
+
+      expect(first.status).toBe(201)
+      expect(overlapping.status).toBe(409)
+      expect((await overlapping.json()) as { error: { code: string } }).toMatchObject({
+        error: { code: 'conflict' },
+      })
+    })
+
+    it('treats intervals as half-open: a start at the end of a booking is allowed', async () => {
+      const longId = await createdMeetingTypeId(60)
+      const shortId = await createdMeetingTypeId(30)
+
+      const first = await createBooking({
+        meetingTypeId: longId,
+        start: '2026-12-22T08:00:00.000Z',
+        ...validGuest,
+      })
+      const blocked = await createBooking({
+        meetingTypeId: shortId,
+        start: '2026-12-22T08:30:00.000Z',
+        ...validGuest,
+      })
+      const backToBack = await createBooking({
+        meetingTypeId: shortId,
+        start: '2026-12-22T09:00:00.000Z',
+        ...validGuest,
+      })
+
+      expect(first.status).toBe(201)
+      expect(blocked.status).toBe(409)
+      expect(backToBack.status).toBe(201)
+    })
+
+    it('answers exactly one 201 and one 409 for two parallel requests on the same slot', async () => {
+      const meetingTypeId = await createdMeetingTypeId(45)
+      const body = { meetingTypeId, start: '2026-12-22T10:00:00.000Z', ...validGuest }
+
+      const statuses = (await Promise.all([createBooking(body), createBooking(body)]))
+        .map((response) => response.status)
+        .sort()
+
+      expect(statuses).toEqual([201, 409])
+    })
+
+    it('answers exactly one 201 and one 409 for parallel requests on overlapping slots of different types', async () => {
+      const shortId = await createdMeetingTypeId(45)
+      const longId = await createdMeetingTypeId(60)
+
+      const statuses = (
+        await Promise.all([
+          createBooking({
+            meetingTypeId: shortId,
+            start: '2026-12-22T11:00:00.000Z',
+            ...validGuest,
+          }),
+          createBooking({
+            meetingTypeId: longId,
+            start: '2026-12-22T11:30:00.000Z',
+            ...validGuest,
+          }),
+        ])
+      )
+        .map((response) => response.status)
+        .sort()
+
+      expect(statuses).toEqual([201, 409])
     })
 
     it('answers 404 not_found for an unknown meeting type', async () => {
@@ -369,6 +459,87 @@ describe('api', () => {
       })
 
       expect(response.status).toBe(201)
+    })
+  })
+
+  describe('owner bookings over HTTP', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    async function createdMeetingTypeId(durationMinutes: number) {
+      const created = await createMeetingType({ ...validMeetingType, durationMinutes })
+      return ((await created.json()) as { id: string }).id
+    }
+
+    async function ownerBookings() {
+      const response = await app.request('/api/owner/bookings')
+      return { status: response.status, body: (await response.json()) as OwnerBooking[] }
+    }
+
+    const guest = { guestName: 'Иван Петров', guestEmail: 'ivan@example.com' }
+
+    it('keeps a booking that has started but not ended and drops it once it has ended', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+      const meetingTypeId = await createdMeetingTypeId(45)
+      const created = await createBooking({
+        meetingTypeId,
+        start: '2026-12-23T07:00:00.000Z',
+        ...guest,
+      })
+      expect(created.status).toBe(201)
+
+      vi.setSystemTime(new Date('2026-12-23T07:20:00.000Z'))
+      const during = await ownerBookings()
+
+      vi.setSystemTime(new Date('2026-12-23T07:45:00.000Z'))
+      const ended = await ownerBookings()
+
+      expect(during.status).toBe(200)
+      expect(during.body.map((item) => item.start)).toContain('2026-12-23T07:00:00.000Z')
+      expect(ended.body.map((item) => item.start)).not.toContain('2026-12-23T07:00:00.000Z')
+    })
+
+    it('lists bookings of all meeting types ordered by start ascending', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+      const shortId = await createdMeetingTypeId(45)
+      const longId = await createdMeetingTypeId(60)
+      await createBooking({ meetingTypeId: shortId, start: '2026-12-26T07:00:00.000Z', ...guest })
+      await createBooking({ meetingTypeId: longId, start: '2026-12-25T09:00:00.000Z', ...guest })
+      await createBooking({ meetingTypeId: shortId, start: '2026-12-26T08:00:00.000Z', ...guest })
+
+      const { body } = await ownerBookings()
+      const ours = body.filter((item) => [shortId, longId].includes(item.meetingType.id))
+
+      expect(ours.map((item) => item.start)).toEqual([
+        '2026-12-25T09:00:00.000Z',
+        '2026-12-26T07:00:00.000Z',
+        '2026-12-26T08:00:00.000Z',
+      ])
+      const starts = body.map((item) => item.start)
+      expect(starts).toEqual(starts.toSorted((a, b) => Date.parse(a) - Date.parse(b)))
+    })
+
+    it('returns the meeting type, interval and guest data of each booking', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+      const meetingTypeId = await createdMeetingTypeId(60)
+      await createBooking({ meetingTypeId, start: '2026-12-24T12:00:00.000Z', ...guest })
+
+      const { body } = await ownerBookings()
+
+      expect(body.find((item) => item.meetingType.id === meetingTypeId)).toEqual({
+        meetingType: {
+          id: meetingTypeId,
+          title: validMeetingType.title,
+          durationMinutes: 60,
+        },
+        start: '2026-12-24T12:00:00.000Z',
+        end: '2026-12-24T13:00:00.000Z',
+        ...guest,
+      })
     })
   })
 })

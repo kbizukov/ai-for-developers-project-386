@@ -86,6 +86,27 @@ model CreateBooking {
   guestEmail: string;
 }
 
+/** Тип встречи в предстоящей записи владельца. */
+model OwnerBookingMeetingType {
+  @format("uuid")
+  id: string;
+
+  title: string;
+
+  durationMinutes: int32;
+}
+
+/** Предстоящая запись для владельца: тип встречи, интервал и данные гостя. */
+model OwnerBooking {
+  meetingType: OwnerBookingMeetingType;
+
+  start: utcDateTime;
+  end: utcDateTime;
+
+  guestName: string;
+  guestEmail: string;
+}
+
 model ErrorDetail {
   code: string;
   message: string;
@@ -94,6 +115,17 @@ model ErrorDetail {
 /** Ответ с ошибкой. */
 model ErrorResponse {
   error: ErrorDetail;
+}
+
+/** Слот уже занят или пересекается с существующей записью любого типа встречи. */
+model ConflictErrorDetail {
+  code: "conflict";
+  message: string;
+}
+
+/** Ответ `409`: запись пересекается с существующей или слот не свободен. */
+model ConflictErrorResponse {
+  error: ConflictErrorDetail;
 }
 
 @route("/api/meeting-types")
@@ -140,19 +172,29 @@ model BookingMeetingTypeNotFound {
 /** Слот не свободен: занят другой записью, начинается в прошлом, вне окна записи, вне рабочих часов 10:00–18:00 МСК, не на 30-минутном шаге или заканчивается после 18:00 МСК. */
 model BookingSlotNotFree {
   @statusCode statusCode: 409;
-  @body body: ErrorResponse;
+  @body body: ConflictErrorResponse;
 }
 
 @route("/api/bookings")
 namespace Bookings {
   /**
    * Создать запись на свободный слот. `start` должен совпадать с одним из свободных слотов типа встречи.
-   * Иначе ответ `409`: слот занят, начало в прошлом, вне окна записи, вне рабочих часов,
-   * не на 30-минутном шаге или слот заканчивается после 18:00 по Москве.
+   * Иначе ответ `409`: слот занят или пересекается с записью любого типа, начинается в прошлом, вне окна записи,
+   * вне рабочих часов, не на 30-минутном шаге или заканчивается после 18:00 по Москве.
    */
   @post
   op create(@body body: CreateBooking): {
     @statusCode statusCode: 201;
     @body body: Booking;
   } | BookingInvalidRequest | BookingMeetingTypeNotFound | BookingSlotNotFree;
+}
+
+@route("/api/owner/bookings")
+namespace OwnerBookings {
+  /** Предстоящие записи всех типов встреч: заканчиваются позже текущего момента, по возрастанию начала. */
+  @get
+  op list(): {
+    @statusCode statusCode: 200;
+    @body body: OwnerBooking[];
+  };
 }

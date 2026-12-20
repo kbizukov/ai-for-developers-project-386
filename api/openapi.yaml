@@ -9,8 +9,8 @@ paths:
       operationId: Bookings_create
       description: |-
         Создать запись на свободный слот. `start` должен совпадать с одним из свободных слотов типа встречи.
-        Иначе ответ `409`: слот занят, начало в прошлом, вне окна записи, вне рабочих часов,
-        не на 30-минутном шаге или слот заканчивается после 18:00 по Москве.
+        Иначе ответ `409`: слот занят или пересекается с записью любого типа, начинается в прошлом, вне окна записи,
+        вне рабочих часов, не на 30-минутном шаге или заканчивается после 18:00 по Москве.
       parameters: []
       responses:
         '201':
@@ -36,7 +36,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ConflictErrorResponse'
       requestBody:
         required: true
         content:
@@ -103,6 +103,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/owner/bookings:
+    get:
+      operationId: OwnerBookings_list
+      description: 'Предстоящие записи всех типов встреч: заканчиваются позже текущего момента, по возрастанию начала.'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OwnerBooking'
 components:
   schemas:
     Booking:
@@ -139,6 +153,27 @@ components:
           type: string
           format: date-time
       description: Запись гостя на свободный слот.
+    ConflictErrorDetail:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - conflict
+        message:
+          type: string
+      description: Слот уже занят или пересекается с существующей записью любого типа встречи.
+    ConflictErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ConflictErrorDetail'
+      description: 'Ответ `409`: запись пересекается с существующей или слот не свободен.'
     CreateBooking:
       type: object
       required:
@@ -230,6 +265,44 @@ components:
           type: string
           format: date-time
       description: Тип встречи. Длительность — целое число минут от 15 до 240, кратное 15.
+    OwnerBooking:
+      type: object
+      required:
+        - meetingType
+        - start
+        - end
+        - guestName
+        - guestEmail
+      properties:
+        meetingType:
+          $ref: '#/components/schemas/OwnerBookingMeetingType'
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        guestName:
+          type: string
+        guestEmail:
+          type: string
+      description: 'Предстоящая запись для владельца: тип встречи, интервал и данные гостя.'
+    OwnerBookingMeetingType:
+      type: object
+      required:
+        - id
+        - title
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+      description: Тип встречи в предстоящей записи владельца.
     Slot:
       type: object
       required:

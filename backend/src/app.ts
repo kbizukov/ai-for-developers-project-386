@@ -129,3 +129,33 @@ app.post('/api/bookings', async (c) => {
 
   return c.json(booking, 201)
 })
+
+app.get('/api/owner/bookings', (c) => {
+  const now = Date.now()
+  const upcoming = bookings
+    .filter((booking) => Date.parse(booking.end) > now)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+    .flatMap((booking) => {
+      const meetingType = meetingTypes.find((item) => item.id === booking.meetingTypeId)
+
+      if (!meetingType) {
+        return []
+      }
+
+      return [
+        {
+          meetingType: {
+            id: meetingType.id,
+            title: meetingType.title,
+            durationMinutes: meetingType.durationMinutes,
+          },
+          start: booking.start,
+          end: booking.end,
+          guestName: booking.guestName,
+          guestEmail: booking.guestEmail,
+        },
+      ]
+    })
+
+  return c.json(upcoming)
+})

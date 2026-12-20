@@ -13,8 +13,13 @@ const meetingType = {
   createdAt: '2026-12-01T00:00:00.000Z',
 }
 
-function stubApi(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
-  const fetchMock = vi.fn<typeof handler>(handler)
+function stubApi(
+  handler: (url: string, init?: RequestInit) => Response | Promise<Response>,
+  bookings: () => Response | Promise<Response> = () => jsonResponse([]),
+) {
+  const fetchMock = vi.fn<typeof handler>((url, init) =>
+    url === '/api/owner/bookings' ? bookings() : handler(url, init),
+  )
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -164,6 +169,81 @@ describe('owner page', () => {
     )
     expect(wrapper.text()).toContain('Разбор задачи')
     expect(wrapper.text()).toContain('60 мин')
+  })
+
+  describe('upcoming bookings', () => {
+    const upcomingBooking = {
+      meetingType: { id: meetingType.id, title: 'Консультация', durationMinutes: 45 },
+      start: '2026-12-19T07:00:00.000Z',
+      end: '2026-12-19T07:45:00.000Z',
+      guestName: 'Иван Петров',
+      guestEmail: 'ivan@example.com',
+    }
+
+    it('requests upcoming bookings from the API', async () => {
+      const fetchMock = stubApi(
+        () => jsonResponse([]),
+        () => jsonResponse([]),
+      )
+
+      mountOwner()
+      await flushPromises()
+
+      expect(fetchMock).toHaveBeenCalledWith('/api/owner/bookings', expect.anything())
+    })
+
+    it('shows a loading state while upcoming bookings are pending', async () => {
+      stubApi(
+        () => jsonResponse([]),
+        () => new Promise<Response>(() => {}),
+      )
+
+      const wrapper = mountOwner()
+      await flushPromises()
+
+      expect(wrapper.find('[data-slot="skeleton"]').exists()).toBe(true)
+      expect(wrapper.text()).not.toContain('Предстоящих записей пока нет')
+    })
+
+    it('shows the empty state when there are no upcoming bookings', async () => {
+      stubApi(
+        () => jsonResponse([]),
+        () => jsonResponse([]),
+      )
+
+      const wrapper = mountOwner()
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Предстоящих записей пока нет')
+    })
+
+    it('shows an error message in Russian when the bookings request fails', async () => {
+      stubApi(
+        () => jsonResponse([]),
+        () => jsonResponse({ error: { code: 'internal', message: 'boom' } }, 500),
+      )
+
+      const wrapper = mountOwner()
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Не удалось загрузить предстоящие записи')
+    })
+
+    it('lists each booking with meeting type, time in Moscow, guest name and email', async () => {
+      stubApi(
+        () => jsonResponse([meetingType]),
+        () => jsonResponse([upcomingBooking]),
+      )
+
+      const wrapper = mountOwner()
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Консультация')
+      expect(wrapper.text()).toContain('45 мин')
+      expect(wrapper.text()).toContain('10:00 МСК')
+      expect(wrapper.text()).toContain('Иван Петров')
+      expect(wrapper.text()).toContain('ivan@example.com')
+    })
   })
 
   it('shows a Russian error when the server refuses the creation', async () => {
