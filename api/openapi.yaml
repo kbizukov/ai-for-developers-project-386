@@ -7,7 +7,10 @@ paths:
   /api/bookings:
     post:
       operationId: Bookings_create
-      description: Создать запись на свободный слот. Слот, который не свободен, отклоняется с `409`.
+      description: |-
+        Создать запись на свободный слот. `start` должен совпадать с одним из свободных слотов типа встречи.
+        Иначе ответ `409`: слот занят, начало в прошлом, вне окна записи, вне рабочих часов,
+        не на 30-минутном шаге или слот заканчивается после 18:00 по Москве.
       parameters: []
       responses:
         '201':
@@ -17,19 +20,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/Booking'
         '400':
-          description: The server could not understand the request due to invalid syntax.
+          description: 'Некорректное тело запроса: невалидные UUID, timestamp (только UTC), email или длина полей. Проверка выполняется до проверки слотов.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: The server cannot find the requested resource.
+          description: Тип встречи с таким `meetingTypeId` не найден.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: The request conflicts with the current state of the server.
+          description: 'Слот не свободен: занят другой записью, начинается в прошлом, вне окна записи, вне рабочих часов 10:00–18:00 МСК, не на 30-минутном шаге или заканчивается после 18:00 МСК.'
           content:
             application/json:
               schema:

@@ -125,21 +125,34 @@ namespace MeetingTypes {
   };
 }
 
+/** Некорректное тело запроса: невалидные UUID, timestamp (только UTC), email или длина полей. Проверка выполняется до проверки слотов. */
+model BookingInvalidRequest {
+  @statusCode statusCode: 400;
+  @body body: ErrorResponse;
+}
+
+/** Тип встречи с таким `meetingTypeId` не найден. */
+model BookingMeetingTypeNotFound {
+  @statusCode statusCode: 404;
+  @body body: ErrorResponse;
+}
+
+/** Слот не свободен: занят другой записью, начинается в прошлом, вне окна записи, вне рабочих часов 10:00–18:00 МСК, не на 30-минутном шаге или заканчивается после 18:00 МСК. */
+model BookingSlotNotFree {
+  @statusCode statusCode: 409;
+  @body body: ErrorResponse;
+}
+
 @route("/api/bookings")
 namespace Bookings {
-  /** Создать запись на свободный слот. Слот, который не свободен, отклоняется с `409`. */
+  /**
+   * Создать запись на свободный слот. `start` должен совпадать с одним из свободных слотов типа встречи.
+   * Иначе ответ `409`: слот занят, начало в прошлом, вне окна записи, вне рабочих часов,
+   * не на 30-минутном шаге или слот заканчивается после 18:00 по Москве.
+   */
   @post
   op create(@body body: CreateBooking): {
     @statusCode statusCode: 201;
     @body body: Booking;
-  } | {
-    @statusCode statusCode: 400;
-    @body body: ErrorResponse;
-  } | {
-    @statusCode statusCode: 404;
-    @body body: ErrorResponse;
-  } | {
-    @statusCode statusCode: 409;
-    @body body: ErrorResponse;
-  };
+  } | BookingInvalidRequest | BookingMeetingTypeNotFound | BookingSlotNotFree;
 }

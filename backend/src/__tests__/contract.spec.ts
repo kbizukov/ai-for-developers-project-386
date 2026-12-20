@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
 import { app } from '../app.ts'
 
@@ -293,6 +293,10 @@ describe('contract: POST /api/bookings', () => {
     ['invalid guest email', { guestEmail: 'ivan.example.com' }],
     ['meetingTypeId that is not a UUID', { meetingTypeId: 'unknown' }],
     ['start that is not a UTC timestamp', { start: '2026-12-19 07:00' }],
+    ['start with a non-UTC offset', { start: '2026-12-19T10:00:00+03:00' }],
+    ['empty guest name', { guestName: '' }],
+    ['guest name longer than 100 characters', { guestName: 'а'.repeat(101) }],
+    ['missing meetingTypeId', { meetingTypeId: undefined }],
   ])('answers 400 with the documented error for %s', async (_name, override) => {
     const { meetingTypeId, start } = await createMeetingTypeWithFirstSlot()
 
@@ -308,5 +312,68 @@ describe('contract: POST /api/bookings', () => {
     expect(response.status).toBe(400)
     expect(findProblems(badRequest, json, 'body')).toEqual([])
     expect((json as { error: { code: string } }).error.code).toBe('invalid_request')
+  })
+
+  it('answers 404 with the documented error for an unknown meeting type', async () => {
+    const notFound = operation.responses['404'].content['application/json'].schema
+    const { start } = await createMeetingTypeWithFirstSlot()
+
+    const response = await post({
+      meetingTypeId: '6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01',
+      start,
+      guestName: 'Иван Петров',
+      guestEmail: 'ivan@example.com',
+    })
+    const json: unknown = await response.json()
+
+    expect(response.status).toBe(404)
+    expect(findProblems(notFound, json, 'body')).toEqual([])
+    expect(json).toEqual({ error: { code: 'not_found', message: 'Тип встречи не найден' } })
+  })
+
+  describe('409 conflict', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it.each([
+      ['an already booked slot', '2026-12-19T07:00:00.000Z', true],
+      ['a start that is not on the 30-minute step', '2026-12-19T07:10:00.000Z', false],
+      ['a start in the past', '2026-12-18T07:00:00.000Z', false],
+      ['a start outside the window', '2027-01-02T07:00:00.000Z', false],
+      ['a start outside working hours', '2026-12-19T06:00:00.000Z', false],
+      ['a slot that ends after 18:00', '2026-12-19T14:30:00.000Z', false],
+    ])('answers 409 with the documented error for %s', async (_name, start, bookFirst) => {
+      const conflict = operation.responses['409'].content['application/json'].schema
+      const created = await app.request('/api/meeting-types', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'Консультация', description: '', durationMinutes: 45 }),
+      })
+      const requestBody = {
+        meetingTypeId: ((await created.json()) as { id: string }).id,
+        start,
+        guestName: 'Иван Петров',
+        guestEmail: 'ivan@example.com',
+      }
+      if (bookFirst) {
+        await post(requestBody)
+      }
+
+      const response = await post(requestBody)
+      const json: unknown = await response.json()
+
+      expect(response.status).toBe(409)
+      expect(response.headers.get('content-type')).toContain('application/json')
+      expect(findProblems(conflict, json, 'body')).toEqual([])
+      expect(json).toEqual({
+        error: { code: 'conflict', message: 'Слот уже занят или недоступен для записи' },
+      })
+    })
   })
 })

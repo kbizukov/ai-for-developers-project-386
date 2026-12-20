@@ -272,6 +272,9 @@ describe('api', () => {
       ['missing guest email', { guestEmail: undefined }],
       ['meetingTypeId that is not a UUID', { meetingTypeId: 'unknown' }],
       ['start that is not a timestamp', { start: 'завтра' }],
+      ['start without UTC designator', { start: '2026-12-19T10:00:00' }],
+      ['start with a non-UTC offset', { start: '2026-12-19T10:00:00+03:00' }],
+      ['start that is not a real date', { start: '2026-02-30T07:00:00.000Z' }],
     ])('answers 400 invalid_request for %s', async (_name, override) => {
       const meetingTypeId = await createdMeetingTypeId(45)
 
@@ -286,6 +289,86 @@ describe('api', () => {
       expect((await response.json()) as { error: { code: string } }).toMatchObject({
         error: { code: 'invalid_request' },
       })
+    })
+
+    it('checks the body before the slot: malformed start in the past is 400, not 409', async () => {
+      const meetingTypeId = await createdMeetingTypeId(45)
+
+      const response = await createBooking({
+        meetingTypeId,
+        start: '2026-12-18T07:00:00',
+        ...validGuest,
+      })
+
+      expect(response.status).toBe(400)
+      expect((await response.json()) as { error: { code: string } }).toMatchObject({
+        error: { code: 'invalid_request' },
+      })
+    })
+
+    it('checks the body before the meeting type: malformed body with unknown type is 400', async () => {
+      const response = await createBooking({
+        meetingTypeId: '6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01',
+        start: '2026-12-19T07:00:00.000Z',
+        guestName: '',
+        guestEmail: 'ivan.example.com',
+      })
+
+      expect(response.status).toBe(400)
+      expect((await response.json()) as { error: { code: string } }).toMatchObject({
+        error: { code: 'invalid_request' },
+      })
+    })
+
+    it('checks the meeting type before the slot: unknown type with an unbookable start is 404', async () => {
+      const response = await createBooking({
+        meetingTypeId: '6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01',
+        start: '2026-12-19T06:00:00.000Z',
+        ...validGuest,
+      })
+
+      expect(response.status).toBe(404)
+      expect((await response.json()) as { error: { code: string } }).toMatchObject({
+        error: { code: 'not_found' },
+      })
+    })
+
+    it.each([
+      ['a start earlier than now', '2026-12-18T07:00:00.000Z', '2026-12-19T00:00:00.000Z'],
+      ['a start equal to now', '2026-12-19T07:00:00.000Z', '2026-12-19T07:00:00.000Z'],
+      ['a start after the window ends', '2027-01-02T07:00:00.000Z', '2026-12-19T00:00:00.000Z'],
+      ['a start before the window begins', '2026-12-18T07:00:00.000Z', '2026-12-19T00:00:00.000Z'],
+      ['a start before working hours', '2026-12-19T06:00:00.000Z', '2026-12-19T00:00:00.000Z'],
+      ['a start at 18:00 Moscow time', '2026-12-19T15:00:00.000Z', '2026-12-19T00:00:00.000Z'],
+      ['a start off the 30-minute step', '2026-12-19T07:15:00.000Z', '2026-12-19T00:00:00.000Z'],
+      ['a start with seconds', '2026-12-19T07:00:30.000Z', '2026-12-19T00:00:00.000Z'],
+      [
+        'a slot that ends after 18:00 Moscow time',
+        '2026-12-19T14:30:00.000Z',
+        '2026-12-19T00:00:00.000Z',
+      ],
+    ])('answers 409 conflict for %s', async (_name, start, now) => {
+      vi.setSystemTime(new Date(now))
+      const meetingTypeId = await createdMeetingTypeId(45)
+
+      const response = await createBooking({ meetingTypeId, start, ...validGuest })
+
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({
+        error: { code: 'conflict', message: 'Слот уже занят или недоступен для записи' },
+      })
+    })
+
+    it('accepts the last start that ends exactly at 18:00 Moscow time', async () => {
+      const meetingTypeId = await createdMeetingTypeId(60)
+
+      const response = await createBooking({
+        meetingTypeId,
+        start: '2026-12-19T14:00:00.000Z',
+        ...validGuest,
+      })
+
+      expect(response.status).toBe(201)
     })
   })
 })
