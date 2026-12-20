@@ -44,6 +44,9 @@ interface OpenApiDocument {
     '/api/owner/bookings': {
       get: { responses: Responses }
     }
+    '/api/health': {
+      get: { responses: Responses }
+    }
   }
   components: { schemas: Record<string, SchemaObject> }
 }
@@ -134,6 +137,20 @@ function findProblems(schema: SchemaObject, value: unknown, path: string): strin
 
   return [`${path}: unsupported schema type ${resolved.type}`]
 }
+
+describe('contract: GET /api/health', () => {
+  const success = spec.paths['/api/health'].get.responses['200'].content['application/json'].schema
+
+  it('answers 200 with the documented body', async () => {
+    const response = await app.request('/api/health')
+    const body: unknown = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(findProblems(success, body, 'body')).toEqual([])
+    expect(body).toEqual({ status: 'ok' })
+  })
+})
 
 describe('contract: GET /api/meeting-types', () => {
   const success =

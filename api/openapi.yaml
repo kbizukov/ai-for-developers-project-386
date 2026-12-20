@@ -43,6 +43,18 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateBooking'
+  /api/health:
+    get:
+      operationId: Health_check
+      description: Сервис запущен и отвечает.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
   /api/meeting-types:
     get:
       operationId: MeetingTypes_list
@@ -245,6 +257,16 @@ components:
         error:
           $ref: '#/components/schemas/ErrorDetail'
       description: Ответ с ошибкой.
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+      description: Ответ проверки работоспособности сервиса.
     MeetingType:
       type: object
       required:

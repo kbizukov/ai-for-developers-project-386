@@ -195,6 +195,21 @@ namespace Bookings {
   } | BookingInvalidRequest | BookingMeetingTypeNotFound | BookingSlotNotFree;
 }
 
+/** Ответ проверки работоспособности сервиса. */
+model HealthResponse {
+  status: "ok";
+}
+
+@route("/api/health")
+namespace Health {
+  /** Сервис запущен и отвечает. */
+  @get
+  op check(): {
+    @statusCode statusCode: 200;
+    @body body: HealthResponse;
+  };
+}
+
 @route("/api/owner/bookings")
 namespace OwnerBookings {
   /** Предстоящие записи всех типов встреч: заканчиваются позже текущего момента, по возрастанию начала. */

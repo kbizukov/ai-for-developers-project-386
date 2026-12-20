@@ -99,6 +99,19 @@ export interface ErrorResponse {
   error: ErrorDetail
 }
 
+export type HealthResponseStatus = (typeof HealthResponseStatus)[keyof typeof HealthResponseStatus]
+
+export const HealthResponseStatus = {
+  ok: 'ok',
+} as const
+
+/**
+ * Ответ проверки работоспособности сервиса.
+ */
+export interface HealthResponse {
+  status: HealthResponseStatus
+}
+
 /**
  * Тип встречи. Длительность — целое число минут от 15 до 240, кратное 15.
  */
@@ -300,6 +313,77 @@ export function useBookingsCreate<
   request?: Parameters<typeof bookingsCreate>[1]
 }) {
   return useColadaMutation(getBookingsCreateMutationOptions(coladaOptions))
+}
+
+export type healthCheckResponse200 = {
+  data: HealthResponse
+  status: 200
+}
+
+export type healthCheckResponseSuccess = healthCheckResponse200 & {
+  headers: Headers
+}
+
+export const getHealthCheckUrl = () => {
+  return `/api/health`
+}
+
+/**
+ * Сервис запущен и отвечает.
+ */
+export const healthCheck = async (options?: RequestInit): Promise<healthCheckResponseSuccess> => {
+  const res = await fetch(getHealthCheckUrl(), {
+    ...options,
+    method: 'GET',
+  })
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text()
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: any; status?: number } = new globalThis.Error()
+    err.status = res.status
+    try {
+      err.info = body ? JSON.parse(body) : {}
+    } catch (cause) {
+      Object.defineProperty(err, 'cause', { value: cause, configurable: true, writable: true })
+    }
+    throw err
+  }
+  const data: healthCheckResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as healthCheckResponseSuccess
+}
+
+export const getHealthCheckQueryKey = () => ['get', '/api/health'] as const
+
+export function getHealthCheckQueryOptions<
+  TError = globalThis.Error,
+  TInitial extends Awaited<ReturnType<typeof healthCheck>> | undefined = undefined,
+>(coladaOptions?: {
+  query?: Partial<
+    Omit<DefineQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TInitial>, 'query'>
+  >
+  request?: Parameters<typeof healthCheck>[0]
+}): DefineQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TInitial> {
+  const coladaRequest = healthCheck
+  return {
+    key: getHealthCheckQueryKey(),
+    ...coladaOptions?.query,
+    query: ({ signal: coladaSignal }) =>
+      coladaRequest({ ...coladaOptions?.request, signal: coladaSignal }),
+  }
+}
+
+export function useHealthCheck<
+  TError = globalThis.Error,
+  TInitial extends Awaited<ReturnType<typeof healthCheck>> | undefined = undefined,
+>(
+  coladaOptions?: MaybeRefOrGetter<{
+    query?: Partial<
+      Omit<DefineQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TInitial>, 'query'>
+    >
+    request?: Parameters<typeof healthCheck>[0]
+  }>,
+) {
+  return useColadaQuery(() => getHealthCheckQueryOptions(toColadaValue(coladaOptions)))
 }
 
 export type meetingTypesListResponse200 = {
