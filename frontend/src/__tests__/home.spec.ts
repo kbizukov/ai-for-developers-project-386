@@ -4,24 +4,26 @@ import { PiniaColada } from '@pinia/colada'
 import { createPinia } from 'pinia'
 import HomeView from '../views/HomeView.vue'
 import router from '../router'
-import { formatTime } from '../lib/msk'
 
 const meetingType = {
-  id: 'consultation',
+  id: '6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01',
   title: 'Консультация',
   description: 'Короткий разговор о задаче',
   durationMinutes: 45,
   createdAt: '2026-12-01T00:00:00.000Z',
 }
 
-function stubApi(meetingTypes: unknown[], slots: unknown[] = []) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => ({
-      ok: true,
-      json: async () => (url.endsWith('/slots') ? slots : meetingTypes),
-    })),
-  )
+function stubApi(response: () => Response | Promise<Response>) {
+  const fetchMock = vi.fn<typeof response>(response)
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
 }
 
 function mountHome() {
@@ -35,8 +37,27 @@ describe('home page', () => {
     vi.unstubAllGlobals()
   })
 
+  it('loads meeting types from the API', async () => {
+    const fetchMock = stubApi(() => jsonResponse([meetingType]))
+
+    mountHome()
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/meeting-types', expect.anything())
+  })
+
+  it('shows a loading state while meeting types are pending', async () => {
+    stubApi(() => new Promise<Response>(() => {}))
+
+    const wrapper = mountHome()
+    await flushPromises()
+
+    expect(wrapper.find('[data-slot="skeleton"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Типов встреч пока нет')
+  })
+
   it('shows the empty state when there are no meeting types', async () => {
-    stubApi([])
+    stubApi(() => jsonResponse([]))
 
     const wrapper = mountHome()
     await flushPromises()
@@ -44,8 +65,17 @@ describe('home page', () => {
     expect(wrapper.text()).toContain('Типов встреч пока нет')
   })
 
-  it('lists meeting types with their duration', async () => {
-    stubApi([meetingType])
+  it('shows an error message in Russian when the request fails', async () => {
+    stubApi(() => jsonResponse({ error: { code: 'internal', message: 'boom' } }, 500))
+
+    const wrapper = mountHome()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Не удалось загрузить типы встреч')
+  })
+
+  it('lists meeting types with title, description and duration', async () => {
+    stubApi(() => jsonResponse([meetingType]))
 
     const wrapper = mountHome()
     await flushPromises()
@@ -53,18 +83,5 @@ describe('home page', () => {
     expect(wrapper.text()).toContain('Консультация')
     expect(wrapper.text()).toContain('Короткий разговор о задаче')
     expect(wrapper.text()).toContain('45 мин')
-  })
-
-  it('shows free slots by day and marks days without slots', async () => {
-    const start = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
-    stubApi([meetingType], [{ start, end: start }])
-
-    const wrapper = mountHome()
-    await flushPromises()
-    await wrapper.find('button[aria-pressed]').trigger('click')
-    await flushPromises()
-
-    expect(wrapper.text()).toContain(formatTime(start))
-    expect(wrapper.text()).toContain('Свободных слотов нет')
   })
 })

@@ -21,7 +21,9 @@ describe('api', () => {
   })
 
   it('returns free slots for a meeting type', async () => {
-    const response = await app.request('/api/meeting-types/consultation/slots')
+    const response = await app.request(
+      '/api/meeting-types/6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01/slots',
+    )
     const slots = (await response.json()) as { start: string; end: string }[]
 
     expect(response.status).toBe(200)

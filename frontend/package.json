@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "type-check": "vue-tsc --build",
     "test": "vitest run",
-    "lint": "eslint . --max-warnings=0"
+    "lint": "eslint . --max-warnings=0",
+    "generate": "orval --config ./orval.config.ts && oxfmt src/api/generated"
   },
   "dependencies": {
     "@lucide/vue": "^1.94.0",

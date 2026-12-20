@@ -16,7 +16,8 @@
     "test": "npm run test --workspaces --if-present",
     "lint": "oxfmt --check frontend/src backend/src && oxlint . --deny-warnings && npm run lint --workspace frontend",
     "lint:fix": "oxfmt frontend/src backend/src && oxlint . --fix && npm run lint --workspace frontend -- --fix",
-    "format": "oxfmt frontend/src backend/src"
+    "format": "oxfmt frontend/src backend/src",
+    "generate": "tsp compile api/main.tsp --config api/tspconfig.yaml && npm run generate --workspace frontend"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
