@@ -423,17 +423,17 @@ describe('api', () => {
       vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
       const shortId = await createdMeetingTypeId(45)
       const longId = await createdMeetingTypeId(60)
-      await createBooking({ meetingTypeId: shortId, start: '2026-12-22T07:00:00.000Z', ...guest })
-      await createBooking({ meetingTypeId: longId, start: '2026-12-21T09:00:00.000Z', ...guest })
-      await createBooking({ meetingTypeId: shortId, start: '2026-12-22T08:00:00.000Z', ...guest })
+      await createBooking({ meetingTypeId: shortId, start: '2026-12-26T07:00:00.000Z', ...guest })
+      await createBooking({ meetingTypeId: longId, start: '2026-12-25T09:00:00.000Z', ...guest })
+      await createBooking({ meetingTypeId: shortId, start: '2026-12-26T08:00:00.000Z', ...guest })
 
       const { body } = await ownerBookings()
       const ours = body.filter((item) => [shortId, longId].includes(item.meetingType.id))
 
       expect(ours.map((item) => item.start)).toEqual([
-        '2026-12-21T09:00:00.000Z',
-        '2026-12-22T07:00:00.000Z',
-        '2026-12-22T08:00:00.000Z',
+        '2026-12-25T09:00:00.000Z',
+        '2026-12-26T07:00:00.000Z',
+        '2026-12-26T08:00:00.000Z',
       ])
       const starts = body.map((item) => item.start)
       expect(starts).toEqual(starts.toSorted((a, b) => Date.parse(a) - Date.parse(b)))
