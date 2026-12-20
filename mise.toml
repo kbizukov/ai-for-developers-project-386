@@ -47,9 +47,13 @@ run = "hk fix --all"
 description = "Запустить тесты фронтенда и бэкенда"
 run = "npm run test"
 
+[tasks."test:e2e"]
+description = "Браузерный сценарий бронирования (поднимает backend и frontend, нужен chromium Playwright)"
+run = "npm run test:e2e"
+
 [tasks.verify]
-description = "Линтер, проверка типов, API- и контрактные тесты"
-run = ["npm run lint", "npm run type-check", "npm run test"]
+description = "Линтер, проверка типов, API- и контрактные тесты, браузерный сценарий"
+run = ["npm run lint", "npm run type-check", "npm run test", "npm run test:e2e"]
 
 [tasks.generate]
 description = "Перегенерировать api/openapi.yaml и клиент orval из api/main.tsp"

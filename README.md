@@ -138,6 +138,7 @@
 ### Тестирование
 
 - **vitest** `5.1.2`.
+- **@playwright/test** `1.66.1` — браузерный сценарий бронирования (`e2e/`, `playwright.config.ts`).
 
 ### Хранилище
 
@@ -151,6 +152,7 @@ cd ai-for-developers-project-386
 mise install          # Node.js 26.15.1 и инструменты проверок
 mise run install      # npm install (все workspaces)
 hk install            # установить git-хуки из hk.pkl
+npx playwright install chromium   # один раз: браузер для сценария mise run test:e2e
 ```
 
 `hk` в `mise.toml` закреплён только для Linux (CI). На macOS его ставят отдельно: `cargo install hk --locked` или `brew install hk` (версия 2.17.0). `~/.cargo/bin` уже добавлен в PATH через `mise.toml`.
@@ -165,7 +167,8 @@ mise run dev:backend      # только бэкенд: npm run dev --workspace b
 mise run dev:frontend     # только фронтенд: npm run dev --workspace frontend
 mise run check            # формат, линт, типы, тесты, сборка фронтенда
 mise run test             # тесты фронтенда и бэкенда
-mise run verify           # линтер, проверка типов, API- и контрактные тесты
+mise run verify           # линтер, проверка типов, API- и контрактные тесты, браузерный сценарий
+mise run test:e2e         # браузерный сценарий бронирования: поднимает backend и frontend, нужен chromium
 mise run generate         # перегенерировать api/openapi.yaml и клиент orval из api/main.tsp
 mise run generate:check   # проверить, что закоммиченные артефакты совпадают с генерацией
 cd frontend && npx vitest run smoke   # один тест (фильтр по имени файла), из папки workspace
