@@ -212,6 +212,67 @@ describe('api', () => {
     })
   })
 
+  describe('booking window over HTTP', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('answers 14 consecutive dates starting today in Moscow time', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+
+      const response = await app.request('/api/booking-window')
+      const body = (await response.json()) as { days: string[] }
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toContain('application/json')
+      expect(body.days).toHaveLength(14)
+      expect(body.days[0]).toBe('2026-12-19')
+      expect(body.days.at(-1)).toBe('2027-01-01')
+      body.days.slice(1).forEach((day, index) => {
+        expect(Date.parse(day) - Date.parse(body.days[index])).toBe(24 * 60 * 60 * 1000)
+      })
+    })
+
+    it('starts from the Moscow date, not the UTC date', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-18T22:00:00.000Z'))
+
+      const body = (await (await app.request('/api/booking-window')).json()) as { days: string[] }
+
+      expect(body.days[0]).toBe('2026-12-19')
+    })
+
+    it('moves to the next Moscow date exactly at Moscow midnight', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-18T20:59:59.999Z'))
+      const before = (await (await app.request('/api/booking-window')).json()) as { days: string[] }
+
+      vi.setSystemTime(new Date('2026-12-18T21:00:00.000Z'))
+      const after = (await (await app.request('/api/booking-window')).json()) as { days: string[] }
+
+      expect(before.days[0]).toBe('2026-12-18')
+      expect(after.days[0]).toBe('2026-12-19')
+    })
+
+    it('keeps the window in step with the free slots of a meeting type', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+      const created = await createMeetingType(validMeetingType)
+      const id = ((await created.json()) as { id: string }).id
+
+      const { days } = (await (await app.request('/api/booking-window')).json()) as {
+        days: string[]
+      }
+      const slots = (await (await app.request(`/api/meeting-types/${id}/slots`)).json()) as {
+        start: string
+      }[]
+      const slotDays = [...new Set(slots.map((slot) => slot.start.slice(0, 10)))]
+
+      expect(slotDays.every((day) => days.includes(day))).toBe(true)
+    })
+  })
+
   describe('bookings over HTTP', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] })

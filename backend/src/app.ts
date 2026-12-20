@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { computeSlots } from './slots.ts'
+import { computeSlots, computeWindowDays } from './slots.ts'
 
 interface MeetingType {
   id: string
@@ -60,6 +60,8 @@ function freeSlots(meetingType: MeetingType, now: Date) {
 export const app = new Hono()
 
 app.get('/api/health', (c) => c.json({ status: 'ok' }))
+
+app.get('/api/booking-window', (c) => c.json({ days: computeWindowDays(new Date()) }))
 
 app.get('/api/meeting-types', (c) => c.json(meetingTypes))
 

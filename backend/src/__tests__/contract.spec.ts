@@ -47,6 +47,9 @@ interface OpenApiDocument {
     '/api/health': {
       get: { responses: Responses }
     }
+    '/api/booking-window': {
+      get: { responses: Responses }
+    }
   }
   components: { schemas: Record<string, SchemaObject> }
 }
@@ -57,6 +60,7 @@ const spec = parse(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const UTC_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 function resolve(schema: SchemaObject): SchemaObject {
   if (!schema.$ref) {
@@ -110,6 +114,9 @@ function findProblems(schema: SchemaObject, value: unknown, path: string): strin
     }
     if (resolved.format === 'date-time' && !UTC_DATE_TIME.test(value)) {
       problems.push(`${path}: not a UTC date-time`)
+    }
+    if (resolved.format === 'date' && !CALENDAR_DATE.test(value)) {
+      problems.push(`${path}: not a YYYY-MM-DD date`)
     }
     if (resolved.minLength !== undefined && value.length < resolved.minLength) {
       problems.push(`${path}: shorter than ${resolved.minLength}`)
@@ -485,5 +492,30 @@ describe('contract: GET /api/owner/bookings', () => {
     expect(starts.indexOf('2026-12-29T09:00:00.000Z')).toBeLessThan(
       starts.indexOf('2026-12-30T07:00:00.000Z'),
     )
+  })
+})
+
+describe('contract: GET /api/booking-window', () => {
+  const success =
+    spec.paths['/api/booking-window'].get.responses['200'].content['application/json'].schema
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('answers 200 with 14 dates matching the documented schema', async () => {
+    const response = await app.request('/api/booking-window')
+    const body: unknown = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(findProblems(success, body, 'body')).toEqual([])
+    expect((body as { days: string[] }).days).toHaveLength(14)
+    expect((body as { days: string[] }).days[0]).toBe('2026-12-19')
   })
 })
