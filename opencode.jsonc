@@ -7,6 +7,16 @@
       "enabled": true,
       "command": ["npx", "shadcn-vue@latest", "mcp"],
     },
+    "playwright": {
+      "type": "local",
+      "enabled": true,
+      "command": ["npx", "@playwright/mcp@latest"],
+    },
+    "chrome-devtools": {
+      "type": "local",
+      "enabled": true,
+      "command": ["npx", "chrome-devtools-mcp@latest"],
+    },
   },
   "permissions": [
     // Изменения файлов: запрашивать
@@ -29,6 +39,7 @@
     { "action": "shell", "resource": "cat *", "effect": "allow" },
     { "action": "shell", "resource": "tail *", "effect": "allow" },
     { "action": "shell", "resource": "wc *", "effect": "allow" },
+    { "action": "shell", "resource": "gh *", "effect": "allow" },
     { "action": "shell", "resource": "knip *", "effect": "allow" },
     { "action": "shell", "resource": "nl *", "effect": "allow" },
     { "action": "shell", "resource": "rg *", "effect": "allow" },
@@ -52,9 +63,9 @@
     { "action": "shell", "resource": "pdm run mypy *", "effect": "allow" },
 
     // Запрос для pull и rm
-    { "action": "shell", "resource": "git commit *", "effect": "ask" },
-    { "action": "shell", "resource": "git pull *", "effect": "ask" },
-    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "git commit *", "effect": "allow" },
+    { "action": "shell", "resource": "git pull *", "effect": "allow" },
+    { "action": "shell", "resource": "git push *", "effect": "allow" },
     { "action": "shell", "resource": "rm *", "effect": "ask" },
 
     // Запретить merge

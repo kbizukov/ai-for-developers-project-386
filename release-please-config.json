@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "c188006ce8bf95731d026825b6be025f2559c4dc",
+  "skip-github-release": true,
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "package-name": "ai-for-developers-project-386",
+      "changelog-path": "CHANGELOG.md"
+    }
+  }
+}
