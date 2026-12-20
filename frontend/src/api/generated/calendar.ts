@@ -481,6 +481,11 @@ export type meetingTypesSlotsResponse200 = {
   status: 200
 }
 
+export type meetingTypesSlotsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
 export type meetingTypesSlotsResponse404 = {
   data: ErrorResponse
   status: 404
@@ -489,7 +494,10 @@ export type meetingTypesSlotsResponse404 = {
 export type meetingTypesSlotsResponseSuccess = meetingTypesSlotsResponse200 & {
   headers: Headers
 }
-export type meetingTypesSlotsResponseError = meetingTypesSlotsResponse404 & {
+export type meetingTypesSlotsResponseError = (
+  | meetingTypesSlotsResponse400
+  | meetingTypesSlotsResponse404
+) & {
   headers: Headers
 }
 

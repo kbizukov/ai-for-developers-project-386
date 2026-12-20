@@ -120,11 +120,22 @@ describe('api', () => {
   })
 
   it('answers 404 for an unknown meeting type', async () => {
-    const response = await app.request('/api/meeting-types/unknown/slots')
+    const response = await app.request(
+      '/api/meeting-types/6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01/slots',
+    )
 
     expect(response.status).toBe(404)
     expect(await response.json()).toEqual({
       error: { code: 'not_found', message: 'Тип встречи не найден' },
+    })
+  })
+
+  it('answers 400 invalid_request for an id that is not a UUID', async () => {
+    const response = await app.request('/api/meeting-types/unknown/slots')
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({
+      error: { code: 'invalid_request', message: 'Некорректный идентификатор типа встречи' },
     })
   })
 

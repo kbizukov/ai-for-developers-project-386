@@ -84,7 +84,16 @@ app.post('/api/meeting-types', async (c) => {
 })
 
 app.get('/api/meeting-types/:id/slots', (c) => {
-  const meetingType = meetingTypes.find((item) => item.id === c.req.param('id'))
+  const id = z.uuid().safeParse(c.req.param('id'))
+
+  if (!id.success) {
+    return c.json(
+      { error: { code: 'invalid_request', message: 'Некорректный идентификатор типа встречи' } },
+      400,
+    )
+  }
+
+  const meetingType = meetingTypes.find((item) => item.id === id.data)
 
   if (!meetingType) {
     return c.json({ error: { code: 'not_found', message: 'Тип встречи не найден' } }, 404)

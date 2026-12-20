@@ -211,6 +211,7 @@ describe('contract: GET /api/meeting-types/{id}/slots', () => {
   const operation = spec.paths['/api/meeting-types/{id}/slots'].get
   const success = operation.responses['200'].content['application/json'].schema
   const notFound = operation.responses['404'].content['application/json'].schema
+  const badRequest = operation.responses['400'].content['application/json'].schema
 
   async function createMeetingTypeId() {
     const created = await app.request('/api/meeting-types', {
@@ -238,12 +239,23 @@ describe('contract: GET /api/meeting-types/{id}/slots', () => {
   })
 
   it('answers 404 with the documented error for an unknown meeting type', async () => {
-    const response = await app.request('/api/meeting-types/unknown/slots')
+    const response = await app.request(
+      '/api/meeting-types/6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01/slots',
+    )
     const body: unknown = await response.json()
 
     expect(response.status).toBe(404)
     expect(findProblems(notFound, body, 'body')).toEqual([])
     expect((body as { error: { code: string } }).error.code).toBe('not_found')
+  })
+
+  it('answers 400 with the documented error for an id that is not a UUID', async () => {
+    const response = await app.request('/api/meeting-types/unknown/slots')
+    const body: unknown = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(findProblems(badRequest, body, 'body')).toEqual([])
+    expect((body as { error: { code: string } }).error.code).toBe('invalid_request')
   })
 })
 

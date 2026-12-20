@@ -148,9 +148,13 @@ namespace MeetingTypes {
   /** Свободные слоты типа встречи на 14 дней, по возрастанию начала. Пустой массив — свободных слотов нет. */
   @route("/{id}/slots")
   @get
-  op slots(@path id: string): {
+  op slots(@path @format("uuid") id: string): {
     @statusCode statusCode: 200;
     @body body: Slot[];
+  } | {
+    /** `id` не является UUID. */
+    @statusCode statusCode: 400;
+    @body body: ErrorResponse;
   } | {
     @statusCode statusCode: 404;
     @body body: ErrorResponse;
