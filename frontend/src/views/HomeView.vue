@@ -55,6 +55,8 @@ const days = computed(() => {
   }))
 })
 
+const hasFreeSlots = computed(() => (slotsResponse.value?.data.length ?? 0) > 0)
+
 function selectSlot(slot: Slot) {
   if (!selectedId.value) {
     return
@@ -123,6 +125,10 @@ function selectSlot(slot: Slot) {
           <Alert v-else-if="slotsError" variant="destructive">
             <AlertDescription> Не удалось загрузить слоты. Попробуйте позже. </AlertDescription>
           </Alert>
+
+          <p v-else-if="!hasFreeSlots" class="text-muted-foreground">
+            Свободных слотов на ближайшие 14 дней нет.
+          </p>
 
           <ol v-else class="flex flex-col">
             <li v-for="(day, index) in days" :key="day.key">

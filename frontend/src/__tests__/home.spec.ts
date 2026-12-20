@@ -122,7 +122,7 @@ describe('home page calendar', () => {
   })
 
   it('shows 14 calendar days in Moscow time', async () => {
-    stubMeetingTypesAnd(() => jsonResponse([]))
+    stubMeetingTypesAnd(() => jsonResponse([firstSlot]))
 
     const wrapper = mountHome()
     await selectMeetingType(wrapper)
@@ -149,13 +149,15 @@ describe('home page calendar', () => {
     expect(wrapper.findAll('p').filter((p) => p.text() === 'Свободных слотов нет')).toHaveLength(13)
   })
 
-  it('shows the empty state for every day when the window has no free slots', async () => {
+  it('shows one general empty state instead of 14 day rows when the window has no free slots', async () => {
     stubMeetingTypesAnd(() => jsonResponse([]))
 
     const wrapper = mountHome()
     await selectMeetingType(wrapper)
 
-    expect(wrapper.findAll('p').filter((p) => p.text() === 'Свободных слотов нет')).toHaveLength(14)
+    expect(wrapper.text()).toContain('Свободных слотов на ближайшие 14 дней нет')
+    expect(wrapper.findAll('p').filter((p) => p.text() === 'Свободных слотов нет')).toHaveLength(0)
+    expect(wrapper.findAll('h3')).toHaveLength(0)
   })
 
   it('shows a loading state while slots are pending', async () => {
