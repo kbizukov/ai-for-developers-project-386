@@ -9,17 +9,31 @@ export interface Slot {
   end: string
 }
 
-export function computeSlots(durationMinutes: number, now: Date): Slot[] {
-  const durationMs = durationMinutes * 60 * 1000
+function windowMidnights(now: Date): number[] {
   const msk = new Date(now.getTime() + MSK_OFFSET_MS)
   const year = msk.getUTCFullYear()
   const month = msk.getUTCMonth()
   const day = msk.getUTCDate()
+
+  return Array.from(
+    { length: WINDOW_DAYS },
+    (_, offset) => Date.UTC(year, month, day + offset) - MSK_OFFSET_MS,
+  )
+}
+
+export function computeWindowDays(now: Date): string[] {
+  return windowMidnights(now).map((midnight) =>
+    new Date(midnight + MSK_OFFSET_MS).toISOString().slice(0, 10),
+  )
+}
+
+export function computeSlots(durationMinutes: number, now: Date): Slot[] {
+  const durationMs = durationMinutes * 60 * 1000
   const slots: Slot[] = []
 
-  for (let offset = 0; offset < WINDOW_DAYS; offset++) {
-    const open = Date.UTC(year, month, day + offset, OPEN_HOUR) - MSK_OFFSET_MS
-    const close = Date.UTC(year, month, day + offset, CLOSE_HOUR) - MSK_OFFSET_MS
+  for (const midnight of windowMidnights(now)) {
+    const open = midnight + OPEN_HOUR * 60 * 60 * 1000
+    const close = midnight + CLOSE_HOUR * 60 * 60 * 1000
 
     for (let start = open; start + durationMs <= close; start += STEP_MS) {
       if (start <= now.getTime()) {

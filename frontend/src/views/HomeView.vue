@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { useQuery } from '@pinia/colada'
+import { useRoute, useRouter } from 'vue-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,48 +14,64 @@ import {
 } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { fetchMeetingTypes, fetchSlots, type Slot } from '@/api/meeting-types'
-import { formatTime, getWindowDays, toDayKey } from '@/lib/msk'
+import {
+  useBookingWindowGet,
+  useMeetingTypesList,
+  useMeetingTypesSlots,
+  type Slot,
+} from '@/api/generated/calendar'
+import { formatDayLabel, formatSlotRange, toMskDayKey } from '@/lib/msk'
 
 const router = useRouter()
-const selectedId = ref<string | null>(null)
+const route = useRoute()
+const selectedId = ref<string | null>(
+  typeof route.query.meetingTypeId === 'string' ? route.query.meetingTypeId : null,
+)
+const showConflictNotice = route.query.conflict === '1'
 
 const {
-  data: meetingTypes,
+  data: meetingTypesResponse,
   error: meetingTypesError,
   isPending: meetingTypesPending,
-} = useQuery({
-  key: ['meeting-types'],
-  query: fetchMeetingTypes,
-})
+} = useMeetingTypesList()
 
-const {
-  data: slots,
-  error: slotsError,
-  isPending: slotsPending,
-} = useQuery({
-  key: () => ['meeting-types', selectedId.value, 'slots'],
-  query: () => fetchSlots(selectedId.value ?? ''),
-  enabled: () => selectedId.value !== null,
-})
+const meetingTypes = computed(() => meetingTypesResponse.value?.data)
 
 const selectedType = computed(() =>
   meetingTypes.value?.find((item) => item.id === selectedId.value),
 )
 
+const {
+  data: slotsResponse,
+  error: slotsError,
+  isPending: slotsPending,
+} = useMeetingTypesSlots(
+  () => selectedId.value ?? '',
+  () => ({ query: { enabled: selectedId.value !== null } }),
+)
+
+const {
+  data: bookingWindowResponse,
+  error: bookingWindowError,
+  isPending: bookingWindowPending,
+} = useBookingWindowGet()
+
 const days = computed(() => {
   const slotsByDay = new Map<string, Slot[]>()
 
-  for (const slot of slots.value ?? []) {
-    const key = toDayKey(new Date(slot.start))
+  for (const slot of slotsResponse.value?.data ?? []) {
+    const key = toMskDayKey(new Date(slot.start))
     slotsByDay.set(key, [...(slotsByDay.get(key) ?? []), slot])
   }
 
-  return getWindowDays(new Date()).map((day) => ({
-    ...day,
-    slots: slotsByDay.get(day.key) ?? [],
+  return (bookingWindowResponse.value?.data.days ?? []).map((day) => ({
+    key: day,
+    label: formatDayLabel(day),
+    slots: slotsByDay.get(day) ?? [],
   }))
 })
+
+const hasFreeSlots = computed(() => (slotsResponse.value?.data.length ?? 0) > 0)
 
 function selectSlot(slot: Slot) {
   if (!selectedId.value) {
@@ -120,12 +135,25 @@ function selectSlot(slot: Slot) {
           <CardDescription> Время указано по Москве (МСК). Ближайшие 14 дней. </CardDescription>
         </CardHeader>
         <CardContent>
-          <div v-if="slotsPending" class="flex flex-col gap-3">
+          <Alert v-if="showConflictNotice" class="mb-4">
+            <AlertDescription>
+              Этот слот уже занят. Календарь обновлён, выберите другое время.
+            </AlertDescription>
+          </Alert>
+
+          <div v-if="slotsPending || bookingWindowPending" class="flex flex-col gap-3">
             <Skeleton v-for="n in 3" :key="n" class="h-12 w-full" />
           </div>
+          <Alert v-else-if="bookingWindowError" variant="destructive">
+            <AlertDescription> Не удалось загрузить календарь. Попробуйте позже. </AlertDescription>
+          </Alert>
           <Alert v-else-if="slotsError" variant="destructive">
             <AlertDescription> Не удалось загрузить слоты. Попробуйте позже. </AlertDescription>
           </Alert>
+
+          <p v-else-if="!hasFreeSlots" class="text-muted-foreground">
+            Свободных слотов на ближайшие 14 дней нет.
+          </p>
 
           <ol v-else class="flex flex-col">
             <li v-for="(day, index) in days" :key="day.key">
@@ -140,7 +168,7 @@ function selectSlot(slot: Slot) {
                   size="sm"
                   @click="selectSlot(slot)"
                 >
-                  {{ formatTime(slot.start) }}
+                  {{ formatSlotRange(slot) }}
                 </Button>
               </div>
               <p v-else class="text-sm text-muted-foreground">Свободных слотов нет</p>
