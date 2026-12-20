@@ -14,8 +14,13 @@ import {
 } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useMeetingTypesList, useMeetingTypesSlots, type Slot } from '@/api/generated/calendar'
-import { formatSlotRange, getWindowDays, toMskDayKey } from '@/lib/msk'
+import {
+  useBookingWindowGet,
+  useMeetingTypesList,
+  useMeetingTypesSlots,
+  type Slot,
+} from '@/api/generated/calendar'
+import { formatDayLabel, formatSlotRange, toMskDayKey } from '@/lib/msk'
 
 const router = useRouter()
 const route = useRoute()
@@ -45,6 +50,12 @@ const {
   () => ({ query: { enabled: selectedId.value !== null } }),
 )
 
+const {
+  data: bookingWindowResponse,
+  error: bookingWindowError,
+  isPending: bookingWindowPending,
+} = useBookingWindowGet()
+
 const days = computed(() => {
   const slotsByDay = new Map<string, Slot[]>()
 
@@ -53,9 +64,10 @@ const days = computed(() => {
     slotsByDay.set(key, [...(slotsByDay.get(key) ?? []), slot])
   }
 
-  return getWindowDays(new Date()).map((day) => ({
-    ...day,
-    slots: slotsByDay.get(day.key) ?? [],
+  return (bookingWindowResponse.value?.data.days ?? []).map((day) => ({
+    key: day,
+    label: formatDayLabel(day),
+    slots: slotsByDay.get(day) ?? [],
   }))
 })
 
@@ -129,9 +141,12 @@ function selectSlot(slot: Slot) {
             </AlertDescription>
           </Alert>
 
-          <div v-if="slotsPending" class="flex flex-col gap-3">
+          <div v-if="slotsPending || bookingWindowPending" class="flex flex-col gap-3">
             <Skeleton v-for="n in 3" :key="n" class="h-12 w-full" />
           </div>
+          <Alert v-else-if="bookingWindowError" variant="destructive">
+            <AlertDescription> Не удалось загрузить календарь. Попробуйте позже. </AlertDescription>
+          </Alert>
           <Alert v-else-if="slotsError" variant="destructive">
             <AlertDescription> Не удалось загрузить слоты. Попробуйте позже. </AlertDescription>
           </Alert>

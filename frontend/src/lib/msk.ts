@@ -1,6 +1,4 @@
 const TIME_ZONE = 'Europe/Moscow'
-const DAY_MS = 24 * 60 * 60 * 1000
-const WINDOW_DAYS = 14
 
 const dateTimeFormatter = new Intl.DateTimeFormat('ru-RU', {
   timeZone: TIME_ZONE,
@@ -43,9 +41,6 @@ export function toMskDayKey(date: Date) {
   return dayKeyFormatter.format(date)
 }
 
-export function getWindowDays(now: Date) {
-  return Array.from({ length: WINDOW_DAYS }, (_, offset) => {
-    const date = new Date(now.getTime() + offset * DAY_MS)
-    return { key: toMskDayKey(date), label: dayLabelFormatter.format(date) }
-  })
+export function formatDayLabel(day: string) {
+  return dayLabelFormatter.format(new Date(`${day}T12:00:00+03:00`))
 }

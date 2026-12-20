@@ -88,12 +88,30 @@ describe('home page', () => {
 
 describe('home page calendar', () => {
   const slotsUrl = `/api/meeting-types/${meetingType.id}/slots`
-  const fixedNow = new Date('2026-12-19T00:00:00.000Z')
+  const bookingWindowUrl = '/api/booking-window'
+  const bookingWindow = {
+    days: [
+      '2026-12-19',
+      '2026-12-20',
+      '2026-12-21',
+      '2026-12-22',
+      '2026-12-23',
+      '2026-12-24',
+      '2026-12-25',
+      '2026-12-26',
+      '2026-12-27',
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+    ],
+  }
   const firstSlot = { start: '2026-12-19T07:00:00.000Z', end: '2026-12-19T07:45:00.000Z' }
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(fixedNow)
+    vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
   })
 
   afterEach(() => {
@@ -101,8 +119,15 @@ describe('home page calendar', () => {
     vi.unstubAllGlobals()
   })
 
-  function stubMeetingTypesAnd(slots: () => Response | Promise<Response>) {
-    return stubApi((url) => (url === slotsUrl ? slots() : jsonResponse([meetingType])))
+  function stubMeetingTypesAnd(
+    slots: () => Response | Promise<Response>,
+    windowResponse: () => Response | Promise<Response> = () => jsonResponse(bookingWindow),
+  ) {
+    return stubApi((url) => {
+      if (url === slotsUrl) return slots()
+      if (url === bookingWindowUrl) return windowResponse()
+      return jsonResponse([meetingType])
+    })
   }
 
   async function selectMeetingType(wrapper: ReturnType<typeof mountHome>) {
@@ -121,7 +146,16 @@ describe('home page calendar', () => {
     expect(fetchMock).toHaveBeenCalledWith(slotsUrl, expect.anything())
   })
 
-  it('shows 14 calendar days in Moscow time', async () => {
+  it('loads the booking window from the API', async () => {
+    const fetchMock = stubMeetingTypesAnd(() => jsonResponse([firstSlot]))
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(fetchMock).toHaveBeenCalledWith(bookingWindowUrl, expect.anything())
+  })
+
+  it('shows 14 calendar days from the booking window response', async () => {
     stubMeetingTypesAnd(() => jsonResponse([firstSlot]))
 
     const wrapper = mountHome()
@@ -129,6 +163,44 @@ describe('home page calendar', () => {
 
     expect(wrapper.findAll('h3')).toHaveLength(14)
     expect(wrapper.findAll('h3').at(0)?.text()).toContain('19')
+  })
+
+  it('renders exactly the days the server returns', async () => {
+    stubMeetingTypesAnd(
+      () => jsonResponse([firstSlot]),
+      () => jsonResponse({ days: ['2026-12-19', '2026-12-20', '2026-12-21'] }),
+    )
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(wrapper.findAll('h3')).toHaveLength(3)
+  })
+
+  it('shows a loading state while the booking window is pending', async () => {
+    stubMeetingTypesAnd(
+      () => jsonResponse([firstSlot]),
+      () => new Promise<Response>(() => {}),
+    )
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(wrapper.find('[data-slot="skeleton"]').exists()).toBe(true)
+    expect(wrapper.findAll('h3')).toHaveLength(0)
+  })
+
+  it('shows an error message in Russian when the booking window fails to load', async () => {
+    stubMeetingTypesAnd(
+      () => jsonResponse([firstSlot]),
+      () => jsonResponse({ error: { code: 'internal', message: 'boom' } }, 500),
+    )
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(wrapper.text()).toContain('Не удалось загрузить календарь')
+    expect(wrapper.findAll('h3')).toHaveLength(0)
   })
 
   it('shows each slot with its start and end time and the МСК label', async () => {
