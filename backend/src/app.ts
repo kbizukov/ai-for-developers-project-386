@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { computeSlots, computeWindowDays } from './slots.ts'
 
@@ -46,6 +46,15 @@ export function resetStore() {
   bookings.length = 0
 }
 
+function errorResponse(
+  c: Context,
+  status: 400 | 404 | 409,
+  code: 'invalid_request' | 'not_found' | 'conflict',
+  message: string,
+) {
+  return c.json({ error: { code, message } }, status)
+}
+
 function freeSlots(meetingType: MeetingType, now: Date) {
   return computeSlots(meetingType.durationMinutes, now).filter(
     (slot) =>
@@ -69,10 +78,7 @@ app.post('/api/meeting-types', async (c) => {
   const parsed = createMeetingTypeSchema.safeParse(await c.req.json().catch(() => null))
 
   if (!parsed.success) {
-    return c.json(
-      { error: { code: 'invalid_request', message: 'Некорректные данные типа встречи' } },
-      400,
-    )
+    return errorResponse(c, 400, 'invalid_request', 'Некорректные данные типа встречи')
   }
 
   const meetingType: MeetingType = {
@@ -89,16 +95,13 @@ app.get('/api/meeting-types/:id/slots', (c) => {
   const id = z.uuid().safeParse(c.req.param('id'))
 
   if (!id.success) {
-    return c.json(
-      { error: { code: 'invalid_request', message: 'Некорректный идентификатор типа встречи' } },
-      400,
-    )
+    return errorResponse(c, 400, 'invalid_request', 'Некорректный идентификатор типа встречи')
   }
 
   const meetingType = meetingTypes.find((item) => item.id === id.data)
 
   if (!meetingType) {
-    return c.json({ error: { code: 'not_found', message: 'Тип встречи не найден' } }, 404)
+    return errorResponse(c, 404, 'not_found', 'Тип встречи не найден')
   }
 
   return c.json(freeSlots(meetingType, new Date()))
@@ -108,17 +111,14 @@ app.post('/api/bookings', async (c) => {
   const parsed = createBookingSchema.safeParse(await c.req.json().catch(() => null))
 
   if (!parsed.success) {
-    return c.json(
-      { error: { code: 'invalid_request', message: 'Некорректные данные записи' } },
-      400,
-    )
+    return errorResponse(c, 400, 'invalid_request', 'Некорректные данные записи')
   }
 
   const { meetingTypeId, guestName, guestEmail } = parsed.data
   const meetingType = meetingTypes.find((item) => item.id === meetingTypeId)
 
   if (!meetingType) {
-    return c.json({ error: { code: 'not_found', message: 'Тип встречи не найден' } }, 404)
+    return errorResponse(c, 404, 'not_found', 'Тип встречи не найден')
   }
 
   const start = new Date(parsed.data.start).toISOString()
@@ -126,10 +126,7 @@ app.post('/api/bookings', async (c) => {
   const slot = freeSlots(meetingType, now).find((item) => item.start === start)
 
   if (!slot) {
-    return c.json(
-      { error: { code: 'conflict', message: 'Слот уже занят или недоступен для записи' } },
-      409,
-    )
+    return errorResponse(c, 409, 'conflict', 'Слот уже занят или недоступен для записи')
   }
 
   const booking: Booking = {
