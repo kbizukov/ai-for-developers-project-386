@@ -224,7 +224,7 @@ describe('booking page', () => {
     expect(wrapper.text()).toContain('Не удалось записаться')
   })
 
-  it('shows a Russian conflict message and reloads the slots after a 409', async () => {
+  it('sends the guest back to the calendar of the same meeting type with a conflict notice after a 409', async () => {
     const fetchMock = stubDefaultApi(() =>
       jsonResponse({ error: { code: 'conflict', message: 'boom' } }, 409),
     )
@@ -236,9 +236,11 @@ describe('booking page', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.text()).not.toContain('Вы записаны')
-    expect(wrapper.text()).toContain('Этот слот уже занят')
-    expect(wrapper.text()).not.toContain('Не удалось записаться')
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.query).toEqual({
+      meetingTypeId: meetingType.id,
+      conflict: '1',
+    })
     const slotLoadsAfter = fetchMock.mock.calls.filter(([url]) => url === slotsUrl).length
     expect(slotLoadsAfter).toBeGreaterThan(slotLoadsBefore)
   })

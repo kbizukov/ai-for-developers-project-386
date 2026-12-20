@@ -179,6 +179,20 @@ describe('home page calendar', () => {
     expect(wrapper.text()).toContain('Не удалось загрузить слоты')
   })
 
+  it('opens the calendar of the meeting type from the query with a conflict notice', async () => {
+    stubMeetingTypesAnd(() => jsonResponse([firstSlot]))
+    await router.push({ path: '/', query: { meetingTypeId: meetingType.id, conflict: '1' } })
+
+    const wrapper = mountHome()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Свободное время: Консультация')
+    expect(wrapper.text()).toContain(
+      'Этот слот уже занят. Календарь обновлён, выберите другое время.',
+    )
+    expect(wrapper.text()).toContain('10:00–10:45 МСК')
+  })
+
   it('opens the booking page with the chosen slot when a slot is clicked', async () => {
     stubMeetingTypesAnd(() => jsonResponse([firstSlot]))
     await router.push('/')

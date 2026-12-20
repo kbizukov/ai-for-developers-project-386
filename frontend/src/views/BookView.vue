@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useQueryCache } from '@pinia/colada'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import {
 import { formatDateTime } from '@/lib/msk'
 
 const route = useRoute()
+const router = useRouter()
 const queryCache = useQueryCache()
 
 const meetingTypeId = computed(() =>
@@ -63,16 +64,14 @@ const {
         queryCache.invalidateQueries({
           key: getMeetingTypesSlotsQueryKey(meetingTypeId.value),
         })
+        router.push({
+          name: 'home',
+          query: { meetingTypeId: meetingTypeId.value, conflict: '1' },
+        })
       }
     },
   },
 })
-
-const bookingErrorMessage = computed(() =>
-  isConflict(bookingError.value)
-    ? 'Этот слот уже занят. Список слотов обновлён, выберите другое время.'
-    : 'Не удалось записаться. Попробуйте ещё раз.',
-)
 
 function validate() {
   const next: typeof errors.value = {}
@@ -161,7 +160,7 @@ function submit() {
           </div>
 
           <Alert v-if="bookingError" variant="destructive">
-            <AlertDescription>{{ bookingErrorMessage }}</AlertDescription>
+            <AlertDescription>Не удалось записаться. Попробуйте ещё раз.</AlertDescription>
           </Alert>
 
           <Button type="submit" class="self-start" :disabled="isBooking">

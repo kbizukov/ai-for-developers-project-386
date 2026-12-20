@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,7 +18,11 @@ import { useMeetingTypesList, useMeetingTypesSlots, type Slot } from '@/api/gene
 import { formatSlotRange, getWindowDays, toMskDayKey } from '@/lib/msk'
 
 const router = useRouter()
-const selectedId = ref<string | null>(null)
+const route = useRoute()
+const selectedId = ref<string | null>(
+  typeof route.query.meetingTypeId === 'string' ? route.query.meetingTypeId : null,
+)
+const showConflictNotice = route.query.conflict === '1'
 
 const {
   data: meetingTypesResponse,
@@ -119,6 +123,12 @@ function selectSlot(slot: Slot) {
           <CardDescription> Время указано по Москве (МСК). Ближайшие 14 дней. </CardDescription>
         </CardHeader>
         <CardContent>
+          <Alert v-if="showConflictNotice" class="mb-4">
+            <AlertDescription>
+              Этот слот уже занят. Календарь обновлён, выберите другое время.
+            </AlertDescription>
+          </Alert>
+
           <div v-if="slotsPending" class="flex flex-col gap-3">
             <Skeleton v-for="n in 3" :key="n" class="h-12 w-full" />
           </div>
