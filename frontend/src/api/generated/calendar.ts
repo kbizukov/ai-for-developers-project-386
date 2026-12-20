@@ -67,6 +67,14 @@ export interface MeetingType {
   createdAt: string
 }
 
+/**
+ * Свободный слот в UTC.
+ */
+export interface Slot {
+  start: string
+  end: string
+}
+
 const getHeaders = (
   ...sources: (
     | RequestInit['headers']
@@ -276,4 +284,102 @@ export function useMeetingTypesCreate<
   request?: Parameters<typeof meetingTypesCreate>[1]
 }) {
   return useColadaMutation(getMeetingTypesCreateMutationOptions(coladaOptions))
+}
+
+export type meetingTypesSlotsResponse200 = {
+  data: Slot[]
+  status: 200
+}
+
+export type meetingTypesSlotsResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type meetingTypesSlotsResponseSuccess = meetingTypesSlotsResponse200 & {
+  headers: Headers
+}
+export type meetingTypesSlotsResponseError = meetingTypesSlotsResponse404 & {
+  headers: Headers
+}
+
+export const getMeetingTypesSlotsUrl = (id: string) => {
+  return `/api/meeting-types/${id}/slots`
+}
+
+/**
+ * Свободные слоты типа встречи на 14 дней, по возрастанию начала. Пустой массив — свободных слотов нет.
+ */
+export const meetingTypesSlots = async (
+  id: string,
+  options?: RequestInit,
+): Promise<meetingTypesSlotsResponseSuccess> => {
+  const res = await fetch(getMeetingTypesSlotsUrl(id), {
+    ...options,
+    method: 'GET',
+  })
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text()
+  if (!res.ok) {
+    const err: globalThis.Error & {
+      info?: meetingTypesSlotsResponseError['data']
+      status?: number
+    } = new globalThis.Error()
+    err.status = res.status
+    try {
+      err.info = body ? JSON.parse(body) : {}
+    } catch (cause) {
+      Object.defineProperty(err, 'cause', { value: cause, configurable: true, writable: true })
+    }
+    throw err
+  }
+  const data: meetingTypesSlotsResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as meetingTypesSlotsResponseSuccess
+}
+
+export const getMeetingTypesSlotsQueryKey = (id: Parameters<typeof meetingTypesSlots>[0]) =>
+  ['get', '/api/meeting-types/${id}/slots', id ?? null] as const
+
+export function getMeetingTypesSlotsQueryOptions<
+  TError = globalThis.Error,
+  TInitial extends Awaited<ReturnType<typeof meetingTypesSlots>> | undefined = undefined,
+>(
+  id: Parameters<typeof meetingTypesSlots>[0],
+  coladaOptions?: {
+    query?: Partial<
+      Omit<
+        DefineQueryOptions<Awaited<ReturnType<typeof meetingTypesSlots>>, TError, TInitial>,
+        'query'
+      >
+    >
+    request?: Parameters<typeof meetingTypesSlots>[1]
+  },
+): DefineQueryOptions<Awaited<ReturnType<typeof meetingTypesSlots>>, TError, TInitial> {
+  const coladaRequest = meetingTypesSlots
+  return {
+    key: getMeetingTypesSlotsQueryKey(id),
+    ...coladaOptions?.query,
+    query: ({ signal: coladaSignal }) =>
+      coladaRequest(id, { ...coladaOptions?.request, signal: coladaSignal }),
+  }
+}
+
+export function useMeetingTypesSlots<
+  TError = globalThis.Error,
+  TInitial extends Awaited<ReturnType<typeof meetingTypesSlots>> | undefined = undefined,
+>(
+  id: MaybeRefOrGetter<Parameters<typeof meetingTypesSlots>[0]>,
+  coladaOptions?: MaybeRefOrGetter<{
+    query?: Partial<
+      Omit<
+        DefineQueryOptions<Awaited<ReturnType<typeof meetingTypesSlots>>, TError, TInitial>,
+        'query'
+      >
+    >
+    request?: Parameters<typeof meetingTypesSlots>[1]
+  }>,
+) {
+  return useColadaQuery(() =>
+    getMeetingTypesSlotsQueryOptions(toColadaValue(id), toColadaValue(coladaOptions)),
+  )
 }

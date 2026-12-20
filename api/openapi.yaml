@@ -39,6 +39,31 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMeetingType'
+  /api/meeting-types/{id}/slots:
+    get:
+      operationId: MeetingTypes_slots
+      description: Свободные слоты типа встречи на 14 дней, по возрастанию начала. Пустой массив — свободных слотов нет.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Slot'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
     CreateMeetingType:
@@ -110,6 +135,19 @@ components:
           type: string
           format: date-time
       description: Тип встречи. Длительность — целое число минут от 15 до 240, кратное 15.
+    Slot:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+      description: Свободный слот в UTC.
 servers:
   - url: http://localhost:3000
     description: Локальный сервер

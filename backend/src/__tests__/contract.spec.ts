@@ -28,6 +28,9 @@ interface OpenApiDocument {
         responses: Responses
       }
     }
+    '/api/meeting-types/{id}/slots': {
+      get: { responses: Responses }
+    }
   }
   components: { schemas: Record<string, SchemaObject> }
 }
@@ -188,5 +191,45 @@ describe('contract: POST /api/meeting-types', () => {
     expect(response.status).toBe(400)
     expect(findProblems(badRequest, json, 'body')).toEqual([])
     expect((json as { error: { code: string } }).error.code).toBe('invalid_request')
+  })
+})
+
+describe('contract: GET /api/meeting-types/{id}/slots', () => {
+  const operation = spec.paths['/api/meeting-types/{id}/slots'].get
+  const success = operation.responses['200'].content['application/json'].schema
+  const notFound = operation.responses['404'].content['application/json'].schema
+
+  async function createMeetingTypeId() {
+    const created = await app.request('/api/meeting-types', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Консультация', description: '', durationMinutes: 45 }),
+    })
+    return ((await created.json()) as { id: string }).id
+  }
+
+  it('answers 200 with a non-empty array of slots matching the documented schema', async () => {
+    const id = await createMeetingTypeId()
+
+    const response = await app.request(`/api/meeting-types/${id}/slots`)
+    const body: unknown = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(Array.isArray(body) && body.length > 0).toBe(true)
+    expect(findProblems(success, body, 'body')).toEqual([])
+  })
+
+  it('accepts an empty array as a 200 body', () => {
+    expect(findProblems(success, [], 'body')).toEqual([])
+  })
+
+  it('answers 404 with the documented error for an unknown meeting type', async () => {
+    const response = await app.request('/api/meeting-types/unknown/slots')
+    const body: unknown = await response.json()
+
+    expect(response.status).toBe(404)
+    expect(findProblems(notFound, body, 'body')).toEqual([])
+    expect((body as { error: { code: string } }).error.code).toBe('not_found')
   })
 })

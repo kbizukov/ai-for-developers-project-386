@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { PiniaColada } from '@pinia/colada'
 import { createPinia } from 'pinia'
@@ -13,8 +13,8 @@ const meetingType = {
   createdAt: '2026-12-01T00:00:00.000Z',
 }
 
-function stubApi(response: () => Response | Promise<Response>) {
-  const fetchMock = vi.fn<typeof response>(response)
+function stubApi(handler: (url: string) => Response | Promise<Response>) {
+  const fetchMock = vi.fn<typeof handler>(handler)
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -83,5 +83,114 @@ describe('home page', () => {
     expect(wrapper.text()).toContain('Консультация')
     expect(wrapper.text()).toContain('Короткий разговор о задаче')
     expect(wrapper.text()).toContain('45 мин')
+  })
+})
+
+describe('home page calendar', () => {
+  const slotsUrl = `/api/meeting-types/${meetingType.id}/slots`
+  const fixedNow = new Date('2026-12-19T00:00:00.000Z')
+  const firstSlot = { start: '2026-12-19T07:00:00.000Z', end: '2026-12-19T07:45:00.000Z' }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(fixedNow)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  function stubMeetingTypesAnd(slots: () => Response | Promise<Response>) {
+    return stubApi((url) => (url === slotsUrl ? slots() : jsonResponse([meetingType])))
+  }
+
+  async function selectMeetingType(wrapper: ReturnType<typeof mountHome>) {
+    await flushPromises()
+    const select = wrapper.findAll('button').find((button) => button.text() === 'Выбрать')
+    await select?.trigger('click')
+    await flushPromises()
+  }
+
+  it('loads free slots of the selected meeting type from the API', async () => {
+    const fetchMock = stubMeetingTypesAnd(() => jsonResponse([firstSlot]))
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(fetchMock).toHaveBeenCalledWith(slotsUrl, expect.anything())
+  })
+
+  it('shows 14 calendar days in Moscow time', async () => {
+    stubMeetingTypesAnd(() => jsonResponse([]))
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(wrapper.findAll('h3')).toHaveLength(14)
+    expect(wrapper.findAll('h3').at(0)?.text()).toContain('19')
+  })
+
+  it('shows each slot with its start and end time and the МСК label', async () => {
+    stubMeetingTypesAnd(() => jsonResponse([firstSlot]))
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(wrapper.text()).toContain('10:00–10:45 МСК')
+  })
+
+  it('shows the empty state for a day without free slots', async () => {
+    stubMeetingTypesAnd(() => jsonResponse([firstSlot]))
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(wrapper.findAll('p').filter((p) => p.text() === 'Свободных слотов нет')).toHaveLength(13)
+  })
+
+  it('shows the empty state for every day when the window has no free slots', async () => {
+    stubMeetingTypesAnd(() => jsonResponse([]))
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(wrapper.findAll('p').filter((p) => p.text() === 'Свободных слотов нет')).toHaveLength(14)
+  })
+
+  it('shows a loading state while slots are pending', async () => {
+    stubMeetingTypesAnd(() => new Promise<Response>(() => {}))
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(wrapper.find('[data-slot="skeleton"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Свободных слотов нет')
+  })
+
+  it('shows an error message in Russian when slots fail to load', async () => {
+    stubMeetingTypesAnd(() => jsonResponse({ error: { code: 'internal', message: 'boom' } }, 500))
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+
+    expect(wrapper.text()).toContain('Не удалось загрузить слоты')
+  })
+
+  it('opens the booking page with the chosen slot when a slot is clicked', async () => {
+    stubMeetingTypesAnd(() => jsonResponse([firstSlot]))
+    await router.push('/')
+
+    const wrapper = mountHome()
+    await selectMeetingType(wrapper)
+    const slot = wrapper.findAll('button').find((button) => button.text().includes('10:00–10:45'))
+    await slot?.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('book')
+    expect(router.currentRoute.value.query).toEqual({
+      meetingTypeId: meetingType.id,
+      start: firstSlot.start,
+    })
   })
 })

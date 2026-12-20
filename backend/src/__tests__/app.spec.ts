@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { app } from '../app.ts'
 
 const validMeetingType = {
@@ -105,6 +105,64 @@ describe('api', () => {
     expect(response.status).toBe(404)
     expect(await response.json()).toEqual({
       error: { code: 'not_found', message: 'Тип встречи не найден' },
+    })
+  })
+
+  describe('slots over HTTP', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    async function createdMeetingTypeId(durationMinutes: number) {
+      const created = await createMeetingType({ ...validMeetingType, durationMinutes })
+      return ((await created.json()) as { id: string }).id
+    }
+
+    it('starts the 14-day window today in Moscow time at 10:00, step 30 minutes', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+      const id = await createdMeetingTypeId(45)
+
+      const response = await app.request(`/api/meeting-types/${id}/slots`)
+      const slots = (await response.json()) as { start: string; end: string }[]
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toContain('application/json')
+      expect(slots).toHaveLength(14 * 15)
+      expect(slots[0]).toEqual({
+        start: '2026-12-19T07:00:00.000Z',
+        end: '2026-12-19T07:45:00.000Z',
+      })
+      expect(slots.at(-1)?.start).toBe('2027-01-01T14:00:00.000Z')
+    })
+
+    it('excludes starts that have already begun', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T08:15:00.000Z'))
+      const id = await createdMeetingTypeId(45)
+
+      const slots = (await (await app.request(`/api/meeting-types/${id}/slots`)).json()) as {
+        start: string
+      }[]
+
+      expect(slots[0].start).toBe('2026-12-19T08:30:00.000Z')
+    })
+
+    it('makes each slot as long as its meeting type', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+      const id = await createdMeetingTypeId(90)
+
+      const slots = (await (await app.request(`/api/meeting-types/${id}/slots`)).json()) as {
+        start: string
+        end: string
+      }[]
+
+      expect(slots[0]).toEqual({
+        start: '2026-12-19T07:00:00.000Z',
+        end: '2026-12-19T08:30:00.000Z',
+      })
+      expect(slots.at(-1)?.end).toBe('2027-01-01T15:00:00.000Z')
     })
   })
 })

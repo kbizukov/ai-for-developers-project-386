@@ -44,6 +44,12 @@ model CreateMeetingType {
   durationMinutes: int32;
 }
 
+/** Свободный слот в UTC. */
+model Slot {
+  start: utcDateTime;
+  end: utcDateTime;
+}
+
 model ErrorDetail {
   code: string;
   message: string;
@@ -68,6 +74,17 @@ namespace MeetingTypes {
     @body body: MeetingType;
   } | {
     @statusCode statusCode: 400;
+    @body body: ErrorResponse;
+  };
+
+  /** Свободные слоты типа встречи на 14 дней, по возрастанию начала. Пустой массив — свободных слотов нет. */
+  @route("/{id}/slots")
+  @get
+  op slots(@path id: string): {
+    @statusCode statusCode: 200;
+    @body body: Slot[];
+  } | {
+    @statusCode statusCode: 404;
     @body body: ErrorResponse;
   };
 }
