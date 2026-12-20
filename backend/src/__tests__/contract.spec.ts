@@ -17,11 +17,18 @@ interface SchemaObject {
   $ref?: string
 }
 
+type Responses = Record<string, { content: Record<string, { schema: SchemaObject }> }>
+
 interface OpenApiDocument {
-  paths: Record<
-    string,
-    { get: { responses: Record<string, { content: Record<string, { schema: SchemaObject }> }> } }
-  >
+  paths: {
+    '/api/meeting-types': {
+      get: { responses: Responses }
+      post: {
+        requestBody: { content: Record<string, { schema: SchemaObject }> }
+        responses: Responses
+      }
+    }
+  }
   components: { schemas: Record<string, SchemaObject> }
 }
 
@@ -117,6 +124,12 @@ describe('contract: GET /api/meeting-types', () => {
     spec.paths['/api/meeting-types'].get.responses['200'].content['application/json'].schema
 
   it('answers 200 with JSON and a body matching the documented schema', async () => {
+    await app.request('/api/meeting-types', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Консультация', description: '', durationMinutes: 45 }),
+    })
+
     const response = await app.request('/api/meeting-types')
     const body: unknown = await response.json()
 
@@ -124,5 +137,56 @@ describe('contract: GET /api/meeting-types', () => {
     expect(response.headers.get('content-type')).toContain('application/json')
     expect(Array.isArray(body) && body.length > 0).toBe(true)
     expect(findProblems(success, body, 'body')).toEqual([])
+  })
+})
+
+describe('contract: POST /api/meeting-types', () => {
+  const operation = spec.paths['/api/meeting-types'].post
+  const requestSchema = operation.requestBody.content['application/json'].schema
+  const created = operation.responses['201'].content['application/json'].schema
+  const badRequest = operation.responses['400'].content['application/json'].schema
+
+  const validBody = {
+    title: 'Консультация',
+    description: 'Короткий разговор о задаче',
+    durationMinutes: 45,
+  }
+
+  function post(body: unknown) {
+    return app.request('/api/meeting-types', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  }
+
+  it('answers 201 with a body matching the documented schema', async () => {
+    expect(findProblems(requestSchema, validBody, 'request')).toEqual([])
+
+    const response = await post(validBody)
+    const body: unknown = await response.json()
+
+    expect(response.status).toBe(201)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(findProblems(created, body, 'body')).toEqual([])
+  })
+
+  it.each([
+    ['empty title', { ...validBody, title: '' }],
+    ['title longer than 100 characters', { ...validBody, title: 'а'.repeat(101) }],
+    ['description longer than 500 characters', { ...validBody, description: 'а'.repeat(501) }],
+    ['duration below 15', { ...validBody, durationMinutes: 10 }],
+    ['duration above 240', { ...validBody, durationMinutes: 255 }],
+    ['duration not a multiple of 15', { ...validBody, durationMinutes: 50 }],
+    ['fractional duration', { ...validBody, durationMinutes: 45.5 }],
+    ['missing title', { description: '', durationMinutes: 45 }],
+    ['string duration', { ...validBody, durationMinutes: '45' }],
+  ])('answers 400 with the documented error for %s', async (_name, body) => {
+    const response = await post(body)
+    const json: unknown = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(findProblems(badRequest, json, 'body')).toEqual([])
+    expect((json as { error: { code: string } }).error.code).toBe('invalid_request')
   })
 })

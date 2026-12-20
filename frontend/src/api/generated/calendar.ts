@@ -4,11 +4,45 @@
  * Календарь звонков
  * OpenAPI spec version: 0.0.0
  */
-import { useQuery as useColadaQuery } from '@pinia/colada'
-import type { DefineQueryOptions } from '@pinia/colada'
+import { useMutation as useColadaMutation, useQuery as useColadaQuery } from '@pinia/colada'
+import type { DefineQueryOptions, UseMutationOptions } from '@pinia/colada'
 
 import { toValue as toColadaValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
+
+/**
+ * Тело запроса на создание типа встречи.
+ */
+export interface CreateMeetingType {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  title: string
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  description: string
+  /**
+   * Целое число минут от 15 до 240, кратное 15.
+   * @minimum 15
+   * @maximum 240
+   */
+  durationMinutes: number
+}
+
+export interface ErrorDetail {
+  code: string
+  message: string
+}
+
+/**
+ * Ответ с ошибкой.
+ */
+export interface ErrorResponse {
+  error: ErrorDetail
+}
 
 /**
  * Тип встречи. Длительность — целое число минут от 15 до 240, кратное 15.
@@ -31,6 +65,41 @@ export interface MeetingType {
    */
   durationMinutes: number
   createdAt: string
+}
+
+const getHeaders = (
+  ...sources: (
+    | RequestInit['headers']
+    | Record<string, string | number | boolean | bigint | readonly string[] | undefined>
+  )[]
+) => {
+  const seen = new Set<string>()
+  const layers: [string, string | readonly string[]][][] = []
+  for (const source of sources.reverse()) {
+    if (!source) continue
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(
+              source,
+            )
+    const layer: [string, string | readonly string[]][] = []
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === 'object' ? value : String(value)])
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase())
+    layers.push(layer)
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >
 }
 
 export type meetingTypesListResponse200 = {
@@ -107,4 +176,104 @@ export function useMeetingTypesList<
   }>,
 ) {
   return useColadaQuery(() => getMeetingTypesListQueryOptions(toColadaValue(coladaOptions)))
+}
+
+export type meetingTypesCreateResponse201 = {
+  data: MeetingType
+  status: 201
+}
+
+export type meetingTypesCreateResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type meetingTypesCreateResponseSuccess = meetingTypesCreateResponse201 & {
+  headers: Headers
+}
+export type meetingTypesCreateResponseError = meetingTypesCreateResponse400 & {
+  headers: Headers
+}
+
+export const getMeetingTypesCreateUrl = () => {
+  return `/api/meeting-types`
+}
+
+export const meetingTypesCreate = async (
+  createMeetingType: CreateMeetingType,
+  options?: RequestInit,
+): Promise<meetingTypesCreateResponseSuccess> => {
+  const res = await fetch(getMeetingTypesCreateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createMeetingType),
+  })
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text()
+  if (!res.ok) {
+    const err: globalThis.Error & {
+      info?: meetingTypesCreateResponseError['data']
+      status?: number
+    } = new globalThis.Error()
+    err.status = res.status
+    try {
+      err.info = body ? JSON.parse(body) : {}
+    } catch (cause) {
+      Object.defineProperty(err, 'cause', { value: cause, configurable: true, writable: true })
+    }
+    throw err
+  }
+  const data: meetingTypesCreateResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as meetingTypesCreateResponseSuccess
+}
+
+export type MeetingTypesCreateMutationVariables = {
+  createMeetingType: Parameters<typeof meetingTypesCreate>[0]
+}
+
+export function getMeetingTypesCreateMutationOptions<
+  TError = globalThis.Error,
+  TContext extends Record<string, unknown> = Record<string, never>,
+>(coladaOptions?: {
+  mutation?: Omit<
+    UseMutationOptions<
+      Awaited<ReturnType<typeof meetingTypesCreate>>,
+      MeetingTypesCreateMutationVariables,
+      TError,
+      TContext
+    >,
+    'mutation'
+  >
+  request?: Parameters<typeof meetingTypesCreate>[1]
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof meetingTypesCreate>>,
+  MeetingTypesCreateMutationVariables,
+  TError,
+  TContext
+> {
+  const coladaRequest = meetingTypesCreate
+  return {
+    ...coladaOptions?.mutation,
+    mutation: (coladaVariables: MeetingTypesCreateMutationVariables) =>
+      coladaRequest(coladaVariables.createMeetingType, coladaOptions?.request),
+  }
+}
+
+export function useMeetingTypesCreate<
+  TError = globalThis.Error,
+  TContext extends Record<string, unknown> = Record<string, never>,
+>(coladaOptions?: {
+  mutation?: Omit<
+    UseMutationOptions<
+      Awaited<ReturnType<typeof meetingTypesCreate>>,
+      MeetingTypesCreateMutationVariables,
+      TError,
+      TContext
+    >,
+    'mutation'
+  >
+  request?: Parameters<typeof meetingTypesCreate>[1]
+}) {
+  return useColadaMutation(getMeetingTypesCreateMutationOptions(coladaOptions))
 }

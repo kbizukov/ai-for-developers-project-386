@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { z } from 'zod'
 import { computeSlots } from './slots.ts'
 
 interface MeetingType {
@@ -9,28 +10,44 @@ interface MeetingType {
   createdAt: string
 }
 
-const meetingTypes: MeetingType[] = [
-  {
-    id: '6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01',
-    title: 'Консультация',
-    description: 'Короткий разговор о вашей задаче и следующих шагах.',
-    durationMinutes: 45,
-    createdAt: '2026-12-01T00:00:00.000Z',
-  },
-  {
-    id: '6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e02',
-    title: 'Разбор задачи по созвону',
-    description: 'Разбираем конкретную задачу вместе и ищем решение.',
-    durationMinutes: 60,
-    createdAt: '2026-12-01T00:00:00.000Z',
-  },
-]
+const createMeetingTypeSchema = z.object({
+  title: z.string().min(1).max(100),
+  description: z.string().max(500),
+  durationMinutes: z
+    .number()
+    .int()
+    .min(15)
+    .max(240)
+    .refine((value) => value % 15 === 0),
+})
+
+const meetingTypes: MeetingType[] = []
 
 export const app = new Hono()
 
 app.get('/api/health', (c) => c.json({ status: 'ok' }))
 
 app.get('/api/meeting-types', (c) => c.json(meetingTypes))
+
+app.post('/api/meeting-types', async (c) => {
+  const parsed = createMeetingTypeSchema.safeParse(await c.req.json().catch(() => null))
+
+  if (!parsed.success) {
+    return c.json(
+      { error: { code: 'invalid_request', message: 'Некорректные данные типа встречи' } },
+      400,
+    )
+  }
+
+  const meetingType: MeetingType = {
+    id: crypto.randomUUID(),
+    ...parsed.data,
+    createdAt: new Date().toISOString(),
+  }
+  meetingTypes.push(meetingType)
+
+  return c.json(meetingType, 201)
+})
 
 app.get('/api/meeting-types/:id/slots', (c) => {
   const meetingType = meetingTypes.find((item) => item.id === c.req.param('id'))

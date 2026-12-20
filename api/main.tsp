@@ -28,11 +28,46 @@ model MeetingType {
   createdAt: utcDateTime;
 }
 
+/** Тело запроса на создание типа встречи. */
+model CreateMeetingType {
+  @minLength(1)
+  @maxLength(100)
+  title: string;
+
+  @minLength(0)
+  @maxLength(500)
+  description: string;
+
+  /** Целое число минут от 15 до 240, кратное 15. */
+  @minValue(15)
+  @maxValue(240)
+  durationMinutes: int32;
+}
+
+model ErrorDetail {
+  code: string;
+  message: string;
+}
+
+/** Ответ с ошибкой. */
+model ErrorResponse {
+  error: ErrorDetail;
+}
+
 @route("/api/meeting-types")
 namespace MeetingTypes {
   @get
   op list(): {
     @statusCode statusCode: 200;
     @body body: MeetingType[];
+  };
+
+  @post
+  op create(@body body: CreateMeetingType): {
+    @statusCode statusCode: 201;
+    @body body: MeetingType;
+  } | {
+    @statusCode statusCode: 400;
+    @body body: ErrorResponse;
   };
 }

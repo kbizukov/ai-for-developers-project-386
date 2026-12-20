@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { app } from '../app.ts'
 
+const validMeetingType = {
+  title: 'Консультация',
+  description: 'Короткий разговор о задаче',
+  durationMinutes: 45,
+}
+
+function createMeetingType(body: unknown) {
+  return app.request('/api/meeting-types', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
 describe('api', () => {
   it('answers the health check', async () => {
     const response = await app.request('/api/health')
@@ -9,21 +23,75 @@ describe('api', () => {
     expect(await response.json()).toEqual({ status: 'ok' })
   })
 
-  it('lists meeting types', async () => {
+  it('starts with no meeting types', async () => {
     const response = await app.request('/api/meeting-types')
-    const meetingTypes = (await response.json()) as { title: string }[]
 
     expect(response.status).toBe(200)
-    expect(meetingTypes.map((item) => item.title)).toEqual([
-      'Консультация',
-      'Разбор задачи по созвону',
-    ])
+    expect(await response.json()).toEqual([])
   })
 
-  it('returns free slots for a meeting type', async () => {
-    const response = await app.request(
-      '/api/meeting-types/6f1c2a10-1b7e-4c8a-9d2e-3a5b7c9d1e01/slots',
-    )
+  it('creates a meeting type and lists it', async () => {
+    const created = await createMeetingType(validMeetingType)
+    const meetingType = (await created.json()) as {
+      id: string
+      title: string
+      description: string
+      durationMinutes: number
+      createdAt: string
+    }
+
+    expect(created.status).toBe(201)
+    expect(meetingType).toMatchObject(validMeetingType)
+    expect(meetingType.id).toMatch(/^[0-9a-f-]{36}$/)
+
+    const listed = (await (await app.request('/api/meeting-types')).json()) as { id: string }[]
+    expect(listed.map((item) => item.id)).toContain(meetingType.id)
+  })
+
+  it('accepts an empty description', async () => {
+    const response = await createMeetingType({ ...validMeetingType, description: '' })
+
+    expect(response.status).toBe(201)
+  })
+
+  it.each([
+    ['empty title', { ...validMeetingType, title: '' }],
+    ['title longer than 100 characters', { ...validMeetingType, title: 'а'.repeat(101) }],
+    [
+      'description longer than 500 characters',
+      { ...validMeetingType, description: 'а'.repeat(501) },
+    ],
+    ['duration below 15', { ...validMeetingType, durationMinutes: 10 }],
+    ['duration above 240', { ...validMeetingType, durationMinutes: 255 }],
+    ['duration not a multiple of 15', { ...validMeetingType, durationMinutes: 50 }],
+    ['fractional duration', { ...validMeetingType, durationMinutes: 45.5 }],
+    ['missing title', { description: '', durationMinutes: 45 }],
+    ['string duration', { ...validMeetingType, durationMinutes: '45' }],
+  ])('answers 400 invalid_request for %s', async (_name, body) => {
+    const response = await createMeetingType(body)
+
+    expect(response.status).toBe(400)
+    const json = (await response.json()) as { error: { code: string; message: string } }
+    expect(json.error.code).toBe('invalid_request')
+    expect(json.error.message).not.toBe('')
+  })
+
+  it('answers 400 for a body that is not JSON', async () => {
+    const response = await app.request('/api/meeting-types', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{',
+    })
+
+    expect(response.status).toBe(400)
+    expect((await response.json()) as { error: { code: string } }).toMatchObject({
+      error: { code: 'invalid_request' },
+    })
+  })
+
+  it('returns free slots for a created meeting type', async () => {
+    const created = (await (await createMeetingType(validMeetingType)).json()) as { id: string }
+    const response = await app.request(`/api/meeting-types/${created.id}/slots`)
     const slots = (await response.json()) as { start: string; end: string }[]
 
     expect(response.status).toBe(200)
