@@ -27,6 +27,28 @@ export interface Booking {
   createdAt: string
 }
 
+export type ConflictErrorDetailCode =
+  (typeof ConflictErrorDetailCode)[keyof typeof ConflictErrorDetailCode]
+
+export const ConflictErrorDetailCode = {
+  conflict: 'conflict',
+} as const
+
+/**
+ * Слот уже занят или пересекается с существующей записью любого типа встречи.
+ */
+export interface ConflictErrorDetail {
+  code: ConflictErrorDetailCode
+  message: string
+}
+
+/**
+ * Ответ `409`: запись пересекается с существующей или слот не свободен.
+ */
+export interface ConflictErrorResponse {
+  error: ConflictErrorDetail
+}
+
 /**
  * Тело запроса на создание записи. `start` — начало свободного слота в UTC.
  */
@@ -177,7 +199,7 @@ export type bookingsCreateResponse404 = {
 }
 
 export type bookingsCreateResponse409 = {
-  data: ErrorResponse
+  data: ConflictErrorResponse
   status: 409
 }
 
@@ -197,7 +219,7 @@ export const getBookingsCreateUrl = () => {
 }
 
 /**
- * Создать запись на свободный слот. Слот, который не свободен, отклоняется с `409`.
+ * Создать запись на свободный слот. Слот, который не свободен или пересекается с записью любого типа, отклоняется с `409` и кодом `conflict`.
  */
 export const bookingsCreate = async (
   createBooking: CreateBooking,

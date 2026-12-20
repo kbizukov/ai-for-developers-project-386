@@ -7,7 +7,7 @@ paths:
   /api/bookings:
     post:
       operationId: Bookings_create
-      description: Создать запись на свободный слот. Слот, который не свободен, отклоняется с `409`.
+      description: Создать запись на свободный слот. Слот, который не свободен или пересекается с записью любого типа, отклоняется с `409` и кодом `conflict`.
       parameters: []
       responses:
         '201':
@@ -33,7 +33,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ConflictErrorResponse'
       requestBody:
         required: true
         content:
@@ -150,6 +150,27 @@ components:
           type: string
           format: date-time
       description: Запись гостя на свободный слот.
+    ConflictErrorDetail:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - conflict
+        message:
+          type: string
+      description: Слот уже занят или пересекается с существующей записью любого типа встречи.
+    ConflictErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ConflictErrorDetail'
+      description: 'Ответ `409`: запись пересекается с существующей или слот не свободен.'
     CreateBooking:
       type: object
       required:

@@ -312,6 +312,25 @@ describe('contract: POST /api/bookings', () => {
     expect(findProblems(badRequest, json, 'body')).toEqual([])
     expect((json as { error: { code: string } }).error.code).toBe('invalid_request')
   })
+
+  it('answers 409 with the documented error and code conflict for a taken slot', async () => {
+    const conflict = operation.responses['409'].content['application/json'].schema
+    const { meetingTypeId, start } = await createMeetingTypeWithFirstSlot()
+    const requestBody = {
+      meetingTypeId,
+      start,
+      guestName: 'Иван Петров',
+      guestEmail: 'ivan@example.com',
+    }
+    await post(requestBody)
+
+    const response = await post(requestBody)
+    const json: unknown = await response.json()
+
+    expect(response.status).toBe(409)
+    expect(findProblems(conflict, json, 'body')).toEqual([])
+    expect((json as { error: { code: string } }).error.code).toBe('conflict')
+  })
 })
 
 describe('contract: GET /api/owner/bookings', () => {
