@@ -27,6 +27,18 @@ export interface Booking {
   createdAt: string
 }
 
+/**
+ * Календарные даты окна записи. Окно — 14 дат в `Europe/Moscow`, начиная с сегодняшней даты по Москве. Вычисляет сервер.
+ */
+export interface BookingWindowResponse {
+  /**
+   * Ровно 14 дат `YYYY-MM-DD` по возрастанию. Первая — сегодня по Москве, каждая следующая — на один день позже.
+   * @minItems 14
+   * @maxItems 14
+   */
+  days: string[]
+}
+
 export type ConflictErrorDetailCode =
   (typeof ConflictErrorDetailCode)[keyof typeof ConflictErrorDetailCode]
 
@@ -196,6 +208,85 @@ const getHeaders = (
     RequestInit['headers'],
     Record<string, unknown>
   >
+}
+
+export type bookingWindowGetResponse200 = {
+  data: BookingWindowResponse
+  status: 200
+}
+
+export type bookingWindowGetResponseSuccess = bookingWindowGetResponse200 & {
+  headers: Headers
+}
+
+export const getBookingWindowGetUrl = () => {
+  return `/api/booking-window`
+}
+
+/**
+ * Даты окна записи: 14 календарных дней в `Europe/Moscow`, начиная с сегодня. Дни без свободных слотов тоже входят в окно.
+ */
+export const bookingWindowGet = async (
+  options?: RequestInit,
+): Promise<bookingWindowGetResponseSuccess> => {
+  const res = await fetch(getBookingWindowGetUrl(), {
+    ...options,
+    method: 'GET',
+  })
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text()
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: any; status?: number } = new globalThis.Error()
+    err.status = res.status
+    try {
+      err.info = body ? JSON.parse(body) : {}
+    } catch (cause) {
+      Object.defineProperty(err, 'cause', { value: cause, configurable: true, writable: true })
+    }
+    throw err
+  }
+  const data: bookingWindowGetResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as bookingWindowGetResponseSuccess
+}
+
+export const getBookingWindowGetQueryKey = () => ['get', '/api/booking-window'] as const
+
+export function getBookingWindowGetQueryOptions<
+  TError = globalThis.Error,
+  TInitial extends Awaited<ReturnType<typeof bookingWindowGet>> | undefined = undefined,
+>(coladaOptions?: {
+  query?: Partial<
+    Omit<
+      DefineQueryOptions<Awaited<ReturnType<typeof bookingWindowGet>>, TError, TInitial>,
+      'query'
+    >
+  >
+  request?: Parameters<typeof bookingWindowGet>[0]
+}): DefineQueryOptions<Awaited<ReturnType<typeof bookingWindowGet>>, TError, TInitial> {
+  const coladaRequest = bookingWindowGet
+  return {
+    key: getBookingWindowGetQueryKey(),
+    ...coladaOptions?.query,
+    query: ({ signal: coladaSignal }) =>
+      coladaRequest({ ...coladaOptions?.request, signal: coladaSignal }),
+  }
+}
+
+export function useBookingWindowGet<
+  TError = globalThis.Error,
+  TInitial extends Awaited<ReturnType<typeof bookingWindowGet>> | undefined = undefined,
+>(
+  coladaOptions?: MaybeRefOrGetter<{
+    query?: Partial<
+      Omit<
+        DefineQueryOptions<Awaited<ReturnType<typeof bookingWindowGet>>, TError, TInitial>,
+        'query'
+      >
+    >
+    request?: Parameters<typeof bookingWindowGet>[0]
+  }>,
+) {
+  return useColadaQuery(() => getBookingWindowGetQueryOptions(toColadaValue(coladaOptions)))
 }
 
 export type bookingsCreateResponse201 = {

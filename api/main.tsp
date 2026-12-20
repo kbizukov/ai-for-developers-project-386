@@ -210,6 +210,24 @@ namespace Health {
   };
 }
 
+/** Календарные даты окна записи. Окно — 14 дат в `Europe/Moscow`, начиная с сегодняшней даты по Москве. Вычисляет сервер. */
+model BookingWindowResponse {
+  /** Ровно 14 дат `YYYY-MM-DD` по возрастанию. Первая — сегодня по Москве, каждая следующая — на один день позже. */
+  @minItems(14)
+  @maxItems(14)
+  days: plainDate[];
+}
+
+@route("/api/booking-window")
+namespace BookingWindow {
+  /** Даты окна записи: 14 календарных дней в `Europe/Moscow`, начиная с сегодня. Дни без свободных слотов тоже входят в окно. */
+  @get
+  op get(): {
+    @statusCode statusCode: 200;
+    @body body: BookingWindowResponse;
+  };
+}
+
 @route("/api/owner/bookings")
 namespace OwnerBookings {
   /** Предстоящие записи всех типов встреч: заканчиваются позже текущего момента, по возрастанию начала. */

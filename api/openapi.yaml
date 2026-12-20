@@ -4,6 +4,18 @@ info:
   version: 0.0.0
 tags: []
 paths:
+  /api/booking-window:
+    get:
+      operationId: BookingWindow_get
+      description: 'Даты окна записи: 14 календарных дней в `Europe/Moscow`, начиная с сегодня. Дни без свободных слотов тоже входят в окно.'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingWindowResponse'
   /api/bookings:
     post:
       operationId: Bookings_create
@@ -172,6 +184,20 @@ components:
           type: string
           format: date-time
       description: Запись гостя на свободный слот.
+    BookingWindowResponse:
+      type: object
+      required:
+        - days
+      properties:
+        days:
+          type: array
+          items:
+            type: string
+            format: date
+          minItems: 14
+          maxItems: 14
+          description: Ровно 14 дат `YYYY-MM-DD` по возрастанию. Первая — сегодня по Москве, каждая следующая — на один день позже.
+      description: Календарные даты окна записи. Окно — 14 дат в `Europe/Moscow`, начиная с сегодняшней даты по Москве. Вычисляет сервер.
     ConflictErrorDetail:
       type: object
       required:
