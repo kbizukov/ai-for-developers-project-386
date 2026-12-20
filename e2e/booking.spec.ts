@@ -14,7 +14,10 @@ test('owner creates a meeting type and a guest books a free slot', async ({ page
   await expect(page.locator('li', { hasText: title })).toBeVisible()
 
   await page.goto('/')
-  await page.locator('li', { hasText: title }).getByRole('button', { name: 'Выбрать' }).click()
+  const typeItem = page.locator('li', { hasText: title })
+  await expect(typeItem).toContainText('Разбор задачи по созвону')
+  await expect(typeItem).toContainText('45 мин')
+  await typeItem.getByRole('button', { name: 'Выбрать' }).click()
   await expect(page.getByText(`Свободное время: ${title}`)).toBeVisible()
 
   const slotsList = page.locator('section[aria-live="polite"] ol')
