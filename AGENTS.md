@@ -6,7 +6,7 @@
 
 - npm workspaces: `frontend/` (Vue 3 + Vite, алиас `@/` → `frontend/src`) и `backend/` (Hono). Backend запускается без сборки: `node backend/src/index.ts`.
 - Один `package-lock.json` в корне. Dev-инструменты (oxlint, oxfmt, commitlint, knip, stylelint) стоят в корне, runtime-зависимости — в workspace.
-- API описан в `api/main.tsp` (TypeSpec), клиент для фронтенда генерирует orval. Генерация: `mise run generate`, проверка, что закоммиченные артефакты совпадают с генерацией: `mise run generate:check`.
+- API описан в `api/main.tsp` (TypeSpec), `api/openapi.yaml` и клиент для фронтенда генерируются из него; сгенерированные файлы коммитятся.
 
 ## Правила, которых нет в коде
 
