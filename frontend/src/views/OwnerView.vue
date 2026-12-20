@@ -13,7 +13,9 @@ import {
   getMeetingTypesListQueryKey,
   useMeetingTypesCreate,
   useMeetingTypesList,
+  useOwnerBookingsList,
 } from '@/api/generated/calendar'
+import { formatDateTime } from '@/lib/msk'
 
 const {
   data: meetingTypesResponse,
@@ -22,6 +24,14 @@ const {
 } = useMeetingTypesList()
 
 const meetingTypes = computed(() => meetingTypesResponse.value?.data)
+
+const {
+  data: bookingsResponse,
+  error: bookingsError,
+  isPending: bookingsPending,
+} = useOwnerBookingsList()
+
+const upcomingBookings = computed(() => bookingsResponse.value?.data)
 
 const queryCache = useQueryCache()
 
@@ -180,5 +190,42 @@ function submit() {
         </CardContent>
       </Card>
     </div>
+
+    <Card>
+      <CardHeader>
+        <CardTitle>Предстоящие записи</CardTitle>
+        <CardDescription>Записи всех типов встреч, ближайшие сверху.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div v-if="bookingsPending" class="flex flex-col gap-3">
+          <Skeleton v-for="n in 2" :key="n" class="h-20 w-full" />
+        </div>
+        <Alert v-else-if="bookingsError" variant="destructive">
+          <AlertDescription>
+            Не удалось загрузить предстоящие записи. Обновите страницу.
+          </AlertDescription>
+        </Alert>
+        <p v-else-if="!upcomingBookings?.length" class="text-muted-foreground">
+          Предстоящих записей пока нет.
+        </p>
+
+        <ul v-else class="flex flex-col gap-3">
+          <li
+            v-for="booking in upcomingBookings"
+            :key="booking.start"
+            class="flex flex-col gap-1 rounded-lg border p-3"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium">{{ booking.meetingType.title }}</span>
+              <Badge variant="secondary">{{ booking.meetingType.durationMinutes }} мин</Badge>
+            </div>
+            <p class="text-sm">{{ formatDateTime(booking.start) }}</p>
+            <p class="text-sm text-muted-foreground">
+              {{ booking.guestName }}, {{ booking.guestEmail }}
+            </p>
+          </li>
+        </ul>
+      </CardContent>
+    </Card>
   </main>
 </template>

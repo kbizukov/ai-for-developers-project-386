@@ -86,6 +86,27 @@ model CreateBooking {
   guestEmail: string;
 }
 
+/** Тип встречи в предстоящей записи владельца. */
+model OwnerBookingMeetingType {
+  @format("uuid")
+  id: string;
+
+  title: string;
+
+  durationMinutes: int32;
+}
+
+/** Предстоящая запись для владельца: тип встречи, интервал и данные гостя. */
+model OwnerBooking {
+  meetingType: OwnerBookingMeetingType;
+
+  start: utcDateTime;
+  end: utcDateTime;
+
+  guestName: string;
+  guestEmail: string;
+}
+
 model ErrorDetail {
   code: string;
   message: string;
@@ -141,5 +162,15 @@ namespace Bookings {
   } | {
     @statusCode statusCode: 409;
     @body body: ErrorResponse;
+  };
+}
+
+@route("/api/owner/bookings")
+namespace OwnerBookings {
+  /** Предстоящие записи всех типов встреч: заканчиваются позже текущего момента, по возрастанию начала. */
+  @get
+  op list(): {
+    @statusCode statusCode: 200;
+    @body body: OwnerBooking[];
   };
 }

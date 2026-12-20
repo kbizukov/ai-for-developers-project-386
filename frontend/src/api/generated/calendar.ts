@@ -99,6 +99,26 @@ export interface MeetingType {
 }
 
 /**
+ * Тип встречи в предстоящей записи владельца.
+ */
+export interface OwnerBookingMeetingType {
+  id: string
+  title: string
+  durationMinutes: number
+}
+
+/**
+ * Предстоящая запись для владельца: тип встречи, интервал и данные гостя.
+ */
+export interface OwnerBooking {
+  meetingType: OwnerBookingMeetingType
+  start: string
+  end: string
+  guestName: string
+  guestEmail: string
+}
+
+/**
  * Свободный слот в UTC.
  */
 export interface Slot {
@@ -528,4 +548,83 @@ export function useMeetingTypesSlots<
   return useColadaQuery(() =>
     getMeetingTypesSlotsQueryOptions(toColadaValue(id), toColadaValue(coladaOptions)),
   )
+}
+
+export type ownerBookingsListResponse200 = {
+  data: OwnerBooking[]
+  status: 200
+}
+
+export type ownerBookingsListResponseSuccess = ownerBookingsListResponse200 & {
+  headers: Headers
+}
+
+export const getOwnerBookingsListUrl = () => {
+  return `/api/owner/bookings`
+}
+
+/**
+ * Предстоящие записи всех типов встреч: заканчиваются позже текущего момента, по возрастанию начала.
+ */
+export const ownerBookingsList = async (
+  options?: RequestInit,
+): Promise<ownerBookingsListResponseSuccess> => {
+  const res = await fetch(getOwnerBookingsListUrl(), {
+    ...options,
+    method: 'GET',
+  })
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text()
+  if (!res.ok) {
+    const err: globalThis.Error & { info?: any; status?: number } = new globalThis.Error()
+    err.status = res.status
+    try {
+      err.info = body ? JSON.parse(body) : {}
+    } catch (cause) {
+      Object.defineProperty(err, 'cause', { value: cause, configurable: true, writable: true })
+    }
+    throw err
+  }
+  const data: ownerBookingsListResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as ownerBookingsListResponseSuccess
+}
+
+export const getOwnerBookingsListQueryKey = () => ['get', '/api/owner/bookings'] as const
+
+export function getOwnerBookingsListQueryOptions<
+  TError = globalThis.Error,
+  TInitial extends Awaited<ReturnType<typeof ownerBookingsList>> | undefined = undefined,
+>(coladaOptions?: {
+  query?: Partial<
+    Omit<
+      DefineQueryOptions<Awaited<ReturnType<typeof ownerBookingsList>>, TError, TInitial>,
+      'query'
+    >
+  >
+  request?: Parameters<typeof ownerBookingsList>[0]
+}): DefineQueryOptions<Awaited<ReturnType<typeof ownerBookingsList>>, TError, TInitial> {
+  const coladaRequest = ownerBookingsList
+  return {
+    key: getOwnerBookingsListQueryKey(),
+    ...coladaOptions?.query,
+    query: ({ signal: coladaSignal }) =>
+      coladaRequest({ ...coladaOptions?.request, signal: coladaSignal }),
+  }
+}
+
+export function useOwnerBookingsList<
+  TError = globalThis.Error,
+  TInitial extends Awaited<ReturnType<typeof ownerBookingsList>> | undefined = undefined,
+>(
+  coladaOptions?: MaybeRefOrGetter<{
+    query?: Partial<
+      Omit<
+        DefineQueryOptions<Awaited<ReturnType<typeof ownerBookingsList>>, TError, TInitial>,
+        'query'
+      >
+    >
+    request?: Parameters<typeof ownerBookingsList>[0]
+  }>,
+) {
+  return useColadaQuery(() => getOwnerBookingsListQueryOptions(toColadaValue(coladaOptions)))
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
 import { app } from '../app.ts'
 
@@ -36,6 +36,9 @@ interface OpenApiDocument {
         requestBody: { content: Record<string, { schema: SchemaObject }> }
         responses: Responses
       }
+    }
+    '/api/owner/bookings': {
+      get: { responses: Responses }
     }
   }
   components: { schemas: Record<string, SchemaObject> }
@@ -308,5 +311,79 @@ describe('contract: POST /api/bookings', () => {
     expect(response.status).toBe(400)
     expect(findProblems(badRequest, json, 'body')).toEqual([])
     expect((json as { error: { code: string } }).error.code).toBe('invalid_request')
+  })
+})
+
+describe('contract: GET /api/owner/bookings', () => {
+  const operation = spec.paths['/api/owner/bookings'].get
+  const success = operation.responses['200'].content['application/json'].schema
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function createMeetingTypeId(durationMinutes: number) {
+    const created = await app.request('/api/meeting-types', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Консультация', description: '', durationMinutes }),
+    })
+    return ((await created.json()) as { id: string }).id
+  }
+
+  async function book(meetingTypeId: string, start: string) {
+    return app.request('/api/bookings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        meetingTypeId,
+        start,
+        guestName: 'Иван Петров',
+        guestEmail: 'ivan@example.com',
+      }),
+    })
+  }
+
+  it('answers 200 with an array of upcoming bookings matching the documented schema', async () => {
+    const meetingTypeId = await createMeetingTypeId(45)
+    await book(meetingTypeId, '2026-12-28T07:00:00.000Z')
+
+    const response = await app.request('/api/owner/bookings')
+    const body: unknown = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(Array.isArray(body) && body.length > 0).toBe(true)
+    expect(findProblems(success, body, 'body')).toEqual([])
+  })
+
+  it('accepts an empty array as a 200 body', () => {
+    expect(findProblems(success, [], 'body')).toEqual([])
+  })
+
+  it('orders bookings by start ascending across meeting types', async () => {
+    const shortId = await createMeetingTypeId(45)
+    const longId = await createMeetingTypeId(60)
+    await book(shortId, '2026-12-30T07:00:00.000Z')
+    await book(longId, '2026-12-29T09:00:00.000Z')
+    await book(shortId, '2026-12-29T07:00:00.000Z')
+
+    const body = (await (await app.request('/api/owner/bookings')).json()) as {
+      start: string
+    }[]
+    const starts = body.map((item) => item.start)
+
+    expect(starts).toEqual([...starts].sort())
+    expect(starts.indexOf('2026-12-29T07:00:00.000Z')).toBeLessThan(
+      starts.indexOf('2026-12-29T09:00:00.000Z'),
+    )
+    expect(starts.indexOf('2026-12-29T09:00:00.000Z')).toBeLessThan(
+      starts.indexOf('2026-12-30T07:00:00.000Z'),
+    )
   })
 })

@@ -7,8 +7,24 @@ const validMeetingType = {
   durationMinutes: 45,
 }
 
+interface OwnerBooking {
+  meetingType: { id: string; title: string; durationMinutes: number }
+  start: string
+  end: string
+  guestName: string
+  guestEmail: string
+}
+
 function createMeetingType(body: unknown) {
   return app.request('/api/meeting-types', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+function createBooking(body: unknown) {
+  return app.request('/api/bookings', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -181,14 +197,6 @@ describe('api', () => {
       return ((await created.json()) as { id: string }).id
     }
 
-    function createBooking(body: unknown) {
-      return app.request('/api/bookings', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-    }
-
     const validGuest = { guestName: 'Иван Петров', guestEmail: 'ivan@example.com' }
 
     it('creates a booking for a free slot and answers 201 with its interval', async () => {
@@ -285,6 +293,87 @@ describe('api', () => {
       expect(response.status).toBe(400)
       expect((await response.json()) as { error: { code: string } }).toMatchObject({
         error: { code: 'invalid_request' },
+      })
+    })
+  })
+
+  describe('owner bookings over HTTP', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    async function createdMeetingTypeId(durationMinutes: number) {
+      const created = await createMeetingType({ ...validMeetingType, durationMinutes })
+      return ((await created.json()) as { id: string }).id
+    }
+
+    async function ownerBookings() {
+      const response = await app.request('/api/owner/bookings')
+      return { status: response.status, body: (await response.json()) as OwnerBooking[] }
+    }
+
+    const guest = { guestName: 'Иван Петров', guestEmail: 'ivan@example.com' }
+
+    it('keeps a booking that has started but not ended and drops it once it has ended', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+      const meetingTypeId = await createdMeetingTypeId(45)
+      const created = await createBooking({
+        meetingTypeId,
+        start: '2026-12-23T07:00:00.000Z',
+        ...guest,
+      })
+      expect(created.status).toBe(201)
+
+      vi.setSystemTime(new Date('2026-12-23T07:20:00.000Z'))
+      const during = await ownerBookings()
+
+      vi.setSystemTime(new Date('2026-12-23T07:45:00.000Z'))
+      const ended = await ownerBookings()
+
+      expect(during.status).toBe(200)
+      expect(during.body.map((item) => item.start)).toContain('2026-12-23T07:00:00.000Z')
+      expect(ended.body.map((item) => item.start)).not.toContain('2026-12-23T07:00:00.000Z')
+    })
+
+    it('lists bookings of all meeting types ordered by start ascending', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+      const shortId = await createdMeetingTypeId(45)
+      const longId = await createdMeetingTypeId(60)
+      await createBooking({ meetingTypeId: shortId, start: '2026-12-22T07:00:00.000Z', ...guest })
+      await createBooking({ meetingTypeId: longId, start: '2026-12-21T09:00:00.000Z', ...guest })
+      await createBooking({ meetingTypeId: shortId, start: '2026-12-22T08:00:00.000Z', ...guest })
+
+      const { body } = await ownerBookings()
+      const ours = body.filter((item) => [shortId, longId].includes(item.meetingType.id))
+
+      expect(ours.map((item) => item.start)).toEqual([
+        '2026-12-21T09:00:00.000Z',
+        '2026-12-22T07:00:00.000Z',
+        '2026-12-22T08:00:00.000Z',
+      ])
+      const starts = body.map((item) => item.start)
+      expect(starts).toEqual(starts.toSorted((a, b) => Date.parse(a) - Date.parse(b)))
+    })
+
+    it('returns the meeting type, interval and guest data of each booking', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T00:00:00.000Z'))
+      const meetingTypeId = await createdMeetingTypeId(60)
+      await createBooking({ meetingTypeId, start: '2026-12-24T12:00:00.000Z', ...guest })
+
+      const { body } = await ownerBookings()
+
+      expect(body.find((item) => item.meetingType.id === meetingTypeId)).toEqual({
+        meetingType: {
+          id: meetingTypeId,
+          title: validMeetingType.title,
+          durationMinutes: 60,
+        },
+        start: '2026-12-24T12:00:00.000Z',
+        end: '2026-12-24T13:00:00.000Z',
+        ...guest,
       })
     })
   })
