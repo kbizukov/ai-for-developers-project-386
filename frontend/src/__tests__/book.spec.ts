@@ -259,6 +259,39 @@ describe('booking page', () => {
     expect(slotLoadsAfter).toBeGreaterThan(slotLoadsBefore)
   })
 
+  it('does not show the booking form while the meeting type list is still loading', async () => {
+    const fetchMock = stubApi((url, init) => {
+      if (url === '/api/bookings' && init?.method === 'POST') {
+        return jsonResponse(booking, 201)
+      }
+      if (url === slotsUrl) {
+        return jsonResponse([slot])
+      }
+      return new Promise<Response>(() => {})
+    })
+
+    const wrapper = mountBook()
+    await flushPromises()
+
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(bookingPosts(fetchMock)).toHaveLength(0)
+  })
+
+  it('shows a Russian error instead of the form when the meeting type list fails', async () => {
+    stubApi((url) => {
+      if (url === slotsUrl) {
+        return jsonResponse([slot])
+      }
+      return jsonResponse({ error: { code: 'internal', message: 'boom' } }, 500)
+    })
+
+    const wrapper = mountBook()
+    await flushPromises()
+
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Не удалось загрузить тип встречи')
+  })
+
   it('asks the guest to choose a slot when the query has no slot', async () => {
     await openBook({})
     stubDefaultApi()

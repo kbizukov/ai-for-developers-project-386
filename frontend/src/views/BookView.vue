@@ -26,7 +26,11 @@ const start = computed(() => (typeof route.query.start === 'string' ? route.quer
 
 const selectedTime = computed(() => (start.value ? formatDateTime(start.value) : null))
 
-const { data: meetingTypesResponse } = useMeetingTypesList()
+const {
+  data: meetingTypesResponse,
+  error: meetingTypesError,
+  isPending: meetingTypesPending,
+} = useMeetingTypesList()
 
 const meetingTypeTitle = computed(
   () => meetingTypesResponse.value?.data.find((item) => item.id === meetingTypeId.value)?.title,
@@ -134,6 +138,20 @@ function submit() {
         </dl>
       </CardContent>
     </Card>
+
+    <Card v-else-if="meetingTypesPending">
+      <CardHeader>
+        <CardTitle>Загружаем тип встречи…</CardTitle>
+      </CardHeader>
+    </Card>
+
+    <Alert v-else-if="meetingTypesError" variant="destructive">
+      <AlertDescription>Не удалось загрузить тип встречи. Обновите страницу.</AlertDescription>
+    </Alert>
+
+    <Alert v-else-if="!meetingTypeTitle" variant="destructive">
+      <AlertDescription>Тип встречи не найден. Вернитесь к списку типов.</AlertDescription>
+    </Alert>
 
     <Card v-else>
       <CardHeader>
