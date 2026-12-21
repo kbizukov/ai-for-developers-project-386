@@ -12,7 +12,7 @@ docker compose -p "$project" up --build --wait --wait-timeout 120 -d
 
 curl --fail --silent --show-error http://localhost:3000/api/health
 echo
-curl --fail --silent --show-error --output /dev/null http://localhost:8080/
-curl --fail --silent --show-error http://localhost:8080/api/health
+curl --fail --silent --show-error --output /dev/null http://localhost:3000/
+curl --fail --silent --show-error --output /dev/null http://localhost:3000/owner
 echo
 echo "docker smoke: ok"

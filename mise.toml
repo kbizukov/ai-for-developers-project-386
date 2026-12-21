@@ -72,7 +72,7 @@ description = "Собрать Docker-образы бэкенда и фронте
 run = "docker compose build"
 
 [tasks."docker:up"]
-description = "Запустить контейнеры (фронтенд :8080, бэкенд :3000)"
+description = "Запустить контейнер (приложение на :3000)"
 run = "docker compose up --build"
 
 [tasks."docker:down"]

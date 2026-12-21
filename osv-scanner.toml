@@ -1,5 +1,5 @@
 # Baseline: уязвимости только в dev-цепочке (shadcn-vue/vue-metamorph, vite/stylus,
-# @vue/test-utils/js-beautify). В runtime-образы (nginx со статикой, backend на hono и zod@4) не попадают.
+# @vue/test-utils/js-beautify). В runtime-образ (backend на hono и zod@4) не попадают.
 # Пересмотреть до ignoreUntil; обновить зависимости раньше, если появятся безопасные версии.
 
 [[IgnoredVulns]]

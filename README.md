@@ -197,24 +197,23 @@ mise run build            # сборка фронтенда в frontend/dist
 
 ### Структура
 
-- `frontend/` — Vue 3 + Vite + shadcn-vue (`components.json`, компоненты в `src/components/ui`). Свой `package.json`, Dockerfile, nginx-шаблон.
+- `frontend/` — Vue 3 + Vite + shadcn-vue (`components.json`, компоненты в `src/components/ui`). Свой `package.json`.
 - `backend/` — Hono-сервер (`src/index.ts`, `src/app.ts`). Свой `package.json`, Dockerfile.
 - Корень — npm workspaces (`frontend`, `backend`), общий `package-lock.json`, `compose.yaml`, инструменты (oxlint, oxfmt, commitlint, TypeSpec).
 
 ### Docker (OrbStack)
 
-Контейнеры собираются из корня репозитория (нужен общий lockfile workspaces). Требуется OrbStack (или Docker Desktop) с запущенным демоном: `orbctl start`.
+Образ собирается из корневого `Dockerfile` (контекст — корень репозитория, нужен общий lockfile workspaces). Один контейнер отдаёт и страницы, и `/api` на порту из переменной `PORT` (по умолчанию `3000`), внешние зависимости не нужны. Требуется OrbStack (или Docker Desktop) с запущенным демоном: `orbctl start`.
 
 ```bash
-mise run docker:up                                           # docker compose up --build: оба сервиса
-docker build -f backend/Dockerfile -t calendar-backend:local . # только бэкенд
-docker run --rm -p 3000:3000 calendar-backend:local           # проверка: curl localhost:3000/api/health
-docker build -f frontend/Dockerfile -t calendar-frontend:local .
-docker run --rm -p 8080:8080 calendar-frontend:local          # фронтенд на http://localhost:8080
+mise run docker:up                                  # docker compose up --build: приложение на http://localhost:3000
+docker build -t calendar-booking:local .            # образ
+docker run --rm -p 3000:3000 calendar-booking:local # проверка: curl localhost:3000/api/health
+docker run --rm -e PORT=8080 -p 8080:8080 calendar-booking:local # другой порт через PORT
 mise run docker:down
 ```
 
-Фронтенд в контейнере (nginx, порт 8080) проксирует `/api` на `BACKEND_URL` (по умолчанию `http://backend:3000`, в compose — сервис `backend`). Без бэкенда фронтенд стартует, но API-запросы вернут ошибку.
+Данные (типы встреч и записи) хранятся в памяти процесса и сбрасываются при каждом перезапуске контейнера или сервиса.
 
 ### shadcn/ui и MCP
 

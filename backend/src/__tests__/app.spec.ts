@@ -43,6 +43,13 @@ describe('api', () => {
     expect(await response.json()).toEqual({ status: 'ok' })
   })
 
+  it('does not serve the frontend shell for unknown API paths', async () => {
+    const response = await app.request('/api/unknown')
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).not.toContain('text/html')
+  })
+
   it('starts with no meeting types', async () => {
     const response = await app.request('/api/meeting-types')
 
