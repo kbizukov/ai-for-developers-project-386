@@ -17,6 +17,15 @@
       "enabled": true,
       "command": ["npx", "chrome-devtools-mcp@latest"],
     },
+    "render": {
+      "type": "remote",
+      "enabled": true,
+      "url": "https://mcp.render.com/mcp",
+      "oauth": false,
+      "headers": {
+        "Authorization": "Bearer {env:RENDER_API_KEY}",
+      },
+    },
   },
   "permissions": [
     // Изменения файлов: запрашивать
