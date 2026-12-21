@@ -198,7 +198,7 @@ mise run build            # сборка фронтенда в frontend/dist
 ### Структура
 
 - `frontend/` — Vue 3 + Vite + shadcn-vue (`components.json`, компоненты в `src/components/ui`). Свой `package.json`.
-- `backend/` — Hono-сервер (`src/index.ts`, `src/app.ts`). Свой `package.json`, Dockerfile.
+- `backend/` — Hono-сервер (`src/index.ts`, `src/app.ts`). Свой `package.json`.
 - Корень — npm workspaces (`frontend`, `backend`), общий `package-lock.json`, `compose.yaml`, инструменты (oxlint, oxfmt, commitlint, TypeSpec).
 
 ### Docker (OrbStack)

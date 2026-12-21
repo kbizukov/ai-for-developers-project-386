@@ -68,7 +68,7 @@ description = "Установить git-хуки hk через mise"
 run = "hk install --mise"
 
 [tasks."docker:build"]
-description = "Собрать Docker-образы бэкенда и фронтенда"
+description = "Собрать Docker-образ приложения"
 run = "docker compose build"
 
 [tasks."docker:up"]
