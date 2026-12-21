@@ -31,6 +31,9 @@
     // Изменения файлов: запрашивать
     { "action": "edit", "resource": "*", "effect": "ask" },
 
+    // Shell: по умолчанию запрашивать
+    { "action": "shell", "resource": "*", "effect": "ask" },
+
     // Доступ к внешним директориям
     {
       "action": "external_directory",
@@ -73,16 +76,13 @@
     { "action": "shell", "resource": "pdm run isort *", "effect": "allow" },
     { "action": "shell", "resource": "pdm run mypy *", "effect": "allow" },
 
-    // Shell: по умолчанию запрашивать
-    { "action": "shell", "resource": "*", "effect": "ask" },
-
-    // Запрос для pull и rm
+    // Коммиты, pull и push разрешены; rm запрашивать
     { "action": "shell", "resource": "git commit *", "effect": "allow" },
     { "action": "shell", "resource": "git pull *", "effect": "allow" },
     { "action": "shell", "resource": "git push *", "effect": "allow" },
     { "action": "shell", "resource": "rm *", "effect": "ask" },
 
-    // Запретить merge
-    { "action": "shell", "resource": "git merge *", "effect": "allow" },
+    // Merge: запрашивать
+    { "action": "shell", "resource": "git merge *", "effect": "ask" },
   ],
 }
