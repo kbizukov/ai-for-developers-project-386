@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.0.2](https://github.com/kbizukov/ai-for-developers-project-386/compare/ai-for-developers-project-386-v0.0.1...ai-for-developers-project-386-v0.0.2) (2026-12-21)
+
+
+### Features
+
+* **deploy:** serve frontend from backend in a single Docker image ([cafb95c](https://github.com/kbizukov/ai-for-developers-project-386/commit/cafb95c7f51e59e41f66d8c1c79dbd3caa83cc2d))
+
+
+### Miscellaneous Chores
+
+* **release:** release as 0.0.2 ([63ed607](https://github.com/kbizukov/ai-for-developers-project-386/commit/63ed6075cae429ab9c171eaddf3098ab3f7c833a))
+
 ## 0.0.1 (2026-12-20)
 
 
