@@ -1,4 +1,7 @@
 import { Hono, type Context } from 'hono'
+import { serveStatic } from '@hono/node-server/serve-static'
+import { relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { computeSlots, computeWindowDays } from './slots.ts'
 
@@ -172,3 +175,18 @@ app.get('/api/owner/bookings', (c) => {
 
   return c.json(upcoming)
 })
+
+const frontendRoot = relative(
+  process.cwd(),
+  fileURLToPath(new URL('../../frontend/dist', import.meta.url)),
+)
+
+app.use('*', serveStatic({ root: frontendRoot }))
+app.get(
+  '*',
+  serveStatic({
+    root: frontendRoot,
+    rewriteRequestPath: (path) =>
+      path === '/api' || path.startsWith('/api/') || /\.[^/]+$/.test(path) ? path : '/index.html',
+  }),
+)

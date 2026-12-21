@@ -17,6 +17,15 @@
       "enabled": true,
       "command": ["npx", "chrome-devtools-mcp@latest"],
     },
+    "render": {
+      "type": "remote",
+      "enabled": true,
+      "url": "https://mcp.render.com/mcp",
+      "oauth": false,
+      "headers": {
+        "Authorization": "Bearer {env:RENDER_API_KEY}",
+      },
+    },
   },
   "permissions": [
     // Изменения файлов: запрашивать
@@ -26,6 +35,11 @@
     { "action": "shell", "resource": "*", "effect": "ask" },
 
     // Доступ к внешним директориям
+    {
+      "action": "external_directory",
+      "resource": "/private/var/folders/nn/ghr7z1ds4dg_1xm4ttw00tb40000gn/T/opencode/*",
+      "effect": "allow",
+    },
     { "action": "external_directory", "resource": "*", "effect": "ask" },
 
     // Разрешить команды только для чтения/проверки
@@ -62,13 +76,13 @@
     { "action": "shell", "resource": "pdm run isort *", "effect": "allow" },
     { "action": "shell", "resource": "pdm run mypy *", "effect": "allow" },
 
-    // Запрос для pull и rm
+    // Коммиты, pull и push разрешены; rm запрашивать
     { "action": "shell", "resource": "git commit *", "effect": "allow" },
     { "action": "shell", "resource": "git pull *", "effect": "allow" },
     { "action": "shell", "resource": "git push *", "effect": "allow" },
     { "action": "shell", "resource": "rm *", "effect": "ask" },
 
-    // Запретить merge
-    { "action": "shell", "resource": "git merge *", "effect": "deny" },
+    // Merge: запрашивать
+    { "action": "shell", "resource": "git merge *", "effect": "ask" },
   ],
 }
