@@ -186,6 +186,7 @@ app.get(
   '*',
   serveStatic({
     root: frontendRoot,
-    rewriteRequestPath: (path) => (path.startsWith('/api/') ? path : '/index.html'),
+    rewriteRequestPath: (path) =>
+      path === '/api' || path.startsWith('/api/') || /\.[^/]+$/.test(path) ? path : '/index.html',
   }),
 )

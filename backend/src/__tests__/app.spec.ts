@@ -50,6 +50,20 @@ describe('api', () => {
     expect(response.headers.get('content-type')).not.toContain('text/html')
   })
 
+  it('does not serve the frontend shell for the bare API prefix', async () => {
+    const response = await app.request('/api')
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).not.toContain('text/html')
+  })
+
+  it('does not serve the frontend shell for missing assets', async () => {
+    const response = await app.request('/assets/missing.js')
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).not.toContain('text/html')
+  })
+
   it('starts with no meeting types', async () => {
     const response = await app.request('/api/meeting-types')
 
